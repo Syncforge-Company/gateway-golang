@@ -1,0 +1,11 @@
+# binários e saída de build
+/bin/
+/dist/
+*.exe
+
+# ambiente local
+.env
+
+# editores
+.idea/
+.vscode/
