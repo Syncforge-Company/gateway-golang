@@ -3,9 +3,15 @@
 /dist/
 *.exe
 
-# ambiente local
-.env
-
 # editores
 .idea/
 .vscode/
+
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.key
+*.crt
+secrets/

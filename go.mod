@@ -1,3 +1,3 @@
-module github.com/daviPeter07/syncforge-gateway
+module github.com/Syncforge-Company/gateway-golang
 
 go 1.22.2
