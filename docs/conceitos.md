@@ -32,3 +32,11 @@ Notas de estudo: uma seção por tarefa do plano, com a decisão tomada e o porq
 - **Trava otimista:** `UPDATE … WHERE id = $1 AND version = $old`. Zero linhas afetadas quer dizer que outra transação mudou a assinatura primeiro (`ErrConflict`).
 - **Regra no banco:** um índice único parcial (`WHERE status IN ('pending','authorized')`) garante uma recorrência viva por assinatura mesmo com duas chamadas ao mesmo tempo.
 - **Isolamento:** toda consulta de cliente leva o `application_id` no `WHERE`; o cliente de outra aplicação simplesmente não existe para quem pergunta.
+
+## Task 5: aplicações, segredo cifrado e a gatewayctl
+
+- **Multilocação:** cada aplicação da SyncForge é um "inquilino". Tudo no gateway pende de uma aplicação.
+- **Segredo cifrado em repouso (AES-256-GCM):** o segredo de cada aplicação fica cifrado com a chave mestra, que só existe na VPS. Quem rouba um dump não leva os segredos. O nonce aleatório vai no começo do valor; o GCM também detecta qualquer byte alterado.
+- **O segredo aparece uma vez:** na criação e na troca. Depois disso, nem o `apps list` mostra.
+- **Uma linha de comando testável:** `cli.Run(ctx, args, stdout, stderr, reg) int`. O `main` só monta as peças e chama `os.Exit` com o código (0 ok, 1 erro, 2 uso errado), e os testes chamam `Run` com buffers.
+- **Antecedência entre 2 e 10 dias:** no Pix Automático a cobrança vai ao banco no mesmo dia em que a fatura nasce, então a política de cada aplicação herda a janela do regulamento.
