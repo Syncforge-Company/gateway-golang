@@ -266,3 +266,15 @@ func TestErrorsDoNotLeakInternals(t *testing.T) {
 		t.Fatalf("%d %s", code, text)
 	}
 }
+
+// The customer's e-mail goes into the e-mail headers: anything that is not one plain
+// address (line breaks, display names, lists) is refused.
+func TestInvalidCustomerEmailIs400(t *testing.T) {
+	f := newFixture(t, false)
+	for _, email := range []string{"f@loja.example\r\nBcc: alvo@example.com", "Fulano <f@loja.example>", "a@b.example, c@d.example", "sem-arroba"} {
+		body := map[string]any{"customer": map[string]any{"name": "Loja", "document": "123", "email": email}, "plan": "plus"}
+		if code, resp, _ := f.as("app-a")("POST", "/v1/customers/1/trial", body); code != 400 || resp["error"] != "invalid_request" {
+			t.Errorf("%q: %d %v", email, code, resp)
+		}
+	}
+}

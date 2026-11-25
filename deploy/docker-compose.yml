@@ -13,7 +13,7 @@ x-gateway: &gateway
   image: syncforge-gateway:dev
   restart: unless-stopped
   environment: &gateway-env
-    GATEWAY_ENV: dev
+    GATEWAY_ENV: ${GATEWAY_ENV:-dev} # prod in production: the simulated bank then refuses to start
     GATEWAY_MASTER_KEY: ${GATEWAY_MASTER_KEY:-}
     GATEWAY_BANK_WEBHOOK_SECRET: ${GATEWAY_BANK_WEBHOOK_SECRET:-}
     GATEWAY_DATABASE_URL: postgres://gateway:gateway@postgres:5432/gateway?sslmode=disable
@@ -40,7 +40,7 @@ services:
       POSTGRES_USER: gateway
       POSTGRES_PASSWORD: gateway
     ports:
-      - "${GATEWAY_PG_PORT:-5432}:5432"
+      - "127.0.0.1:${GATEWAY_PG_PORT:-5432}:5432" # only this machine: the credentials are for development
     volumes:
       - postgres_data:/var/lib/postgresql/data
       # Runs only on the first start (empty volume): creates the gateway_test database.
@@ -59,8 +59,8 @@ services:
       RABBITMQ_DEFAULT_USER: gateway
       RABBITMQ_DEFAULT_PASS: gateway
     ports:
-      - "${GATEWAY_AMQP_PORT:-5672}:5672"
-      - "${GATEWAY_RABBIT_UI_PORT:-15672}:15672" # painel: http://localhost:15672
+      - "127.0.0.1:${GATEWAY_AMQP_PORT:-5672}:5672"
+      - "127.0.0.1:${GATEWAY_RABBIT_UI_PORT:-15672}:15672" # painel: http://localhost:15672
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
@@ -78,7 +78,7 @@ services:
       <<: *gateway-env
       GATEWAY_HTTP_ADDR: ":8080"
     ports:
-      - "${GATEWAY_API_PORT:-8080}:8080"
+      - "127.0.0.1:${GATEWAY_API_PORT:-8080}:8080" # public only through Caddy (prod profile)
     healthcheck:
       test: ["CMD", "/api", "healthcheck"]
       interval: 10s

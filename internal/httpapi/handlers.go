@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/mail"
 	"strings"
 	"time"
 
@@ -51,8 +52,13 @@ type customerIn struct {
 }
 
 func (c customerIn) customer(ref string) (billing.Customer, error) {
-	if strings.TrimSpace(c.Name) == "" || strings.TrimSpace(c.Document) == "" || !strings.Contains(c.Email, "@") {
+	if strings.TrimSpace(c.Name) == "" || strings.TrimSpace(c.Document) == "" {
 		return billing.Customer{}, badRequest("customer precisa de name, document e email")
+	}
+	// The e-mail goes into the e-mail headers: only one plain address, nothing around it
+	// (no line breaks, display name or list).
+	if addr, err := mail.ParseAddress(c.Email); err != nil || addr.Address != c.Email || addr.Name != "" {
+		return billing.Customer{}, badRequest("customer.email precisa ser um endereço de e-mail simples")
 	}
 	return billing.Customer{Ref: ref, Name: c.Name, Document: c.Document, Email: c.Email}, nil
 }
