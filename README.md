@@ -104,9 +104,11 @@ stateDiagram-v2
 Requer **Go 1.26+** e **Docker** com Compose.
 
 ```bash
-cp .env.example .env   # configuração local (não vai para o git)
-make up                # Postgres e RabbitMQ no Docker
-make watch             # API em localhost:8080, recompilando a cada mudança
+cp .env.example .env            # configuração local (não vai para o git)
+openssl rand -base64 32         # cole em GATEWAY_MASTER_KEY no .env
+openssl rand -hex 16            # cole em GATEWAY_BANK_WEBHOOK_SECRET no .env
+make up                         # Postgres e RabbitMQ no Docker
+make watch                      # API em localhost:8080, recompilando a cada mudança
 ```
 
 ```bash
@@ -116,16 +118,77 @@ curl http://localhost:8080/healthz
 
 O `/healthz` responde **503** quando o banco não responde.
 
+Para o fluxo inteiro (api, relay, worker, scheduler e um receptor de eventos de exemplo), suba tudo no Docker:
+
+```bash
+make docker-run
+```
+
 | Comando | O que faz |
 |---|---|
-| `make run` | Roda a API uma vez, sem recarga |
+| `make run-api` / `run-relay` / `run-worker` / `run-scheduler` | Roda um programa fora do Docker |
+| `make ctl ARGS="apps list"` | A linha de comando das aplicações |
 | `make test` | Testes de unidade |
-| `make itest` | Todos os testes, com o Postgres e o RabbitMQ do Compose |
-| `make docker-run` | Sobe tudo no Docker, com a API compilada na imagem |
+| `make itest` | Todos os testes, com o Postgres e o RabbitMQ do Compose (inclui o ponta a ponta) |
+| `make docker-run` | Sobe tudo no Docker |
 | `make down` | Para os containers (os dados ficam nos volumes) |
 | `make help` | Lista todos os comandos |
 
 O painel do RabbitMQ fica em [localhost:15672](http://localhost:15672). O usuário e a senha de desenvolvimento estão em `deploy/docker-compose.yml`.
+
+### Variáveis
+
+| Variável | Para quê |
+|---|---|
+| `GATEWAY_DATABASE_URL`, `GATEWAY_AMQP_URL` | Postgres e RabbitMQ (obrigatórias) |
+| `GATEWAY_MASTER_KEY` | Chave mestra (base64 de 32 bytes) que cifra os segredos das aplicações (obrigatória) |
+| `GATEWAY_ENV` | `prod` (padrão) ou `dev`, que aceita endereços `http://` locais |
+| `GATEWAY_BANK` | `simulated` nesta fase |
+| `GATEWAY_BANK_WEBHOOK_SECRET` | Segredo do aviso do banco (`X-Webhook-Secret`); vazio recusa todo aviso |
+| `GATEWAY_SIM_BANK_URL` | Onde o worker encontra o banco simulado da api |
+| `GATEWAY_TRIAL_DAYS`, `GATEWAY_INVOICE_LEAD_DAYS`, `GATEWAY_GRACE_DAYS`, `GATEWAY_DUE_REMINDER_DAYS`, `GATEWAY_TRIAL_REMINDER_DAYS` | Política padrão (14, 5, 3, 3, `3,1`); a antecedência fica entre 2 e 10 dias |
+| `GATEWAY_SMTP_*`, `GATEWAY_ALERT_EMAIL` | E-mails e o alerta da DLQ; sem SMTP, o worker só registra o assunto |
+
+## Cadastrando uma aplicação
+
+```bash
+make ctl ARGS="apps create --slug demo --name Demo --events-url https://demo.example/eventos \
+  --sender-name 'Equipe Demo' --reply-to contato@demo.example --panel-url https://demo.example \
+  --invoice-description 'Licença de uso do Demo'"
+```
+
+O segredo aparece **uma vez**. A aplicação usa essa string como chave do HMAC, nos dois sentidos. `apps rotate-secret demo` gera outro.
+
+## Chamando a API
+
+Toda chamada leva `X-App` e `X-Signature: t=<unix>,v1=<hex HMAC-SHA256(segredo, "<t>.<corpo>")>`, com 5 minutos de janela:
+
+```bash
+SECRET='...'; BODY='{"customer":{"name":"Loja","document":"12345678000190","email":"f@loja.example"},"plan":"plus"}'
+T=$(date +%s); SIG=$(printf '%s.%s' "$T" "$BODY" | openssl dgst -sha256 -hmac "$SECRET" -hex | sed 's/^.* //')
+curl -X POST localhost:8080/v1/customers/1/trial -H "X-App: demo" -H "X-Signature: t=$T,v1=$SIG" -d "$BODY"
+```
+
+| Rota | O que faz |
+|---|---|
+| `POST /v1/customers/{ref}/trial` | Começa o teste grátis |
+| `POST /v1/customers/{ref}/subscribe` | Assina: `pay_method` `invoice` devolve a fatura (Pix ou boleto), `automatic` devolve o QR do Pix Automático |
+| `PUT /v1/customers/{ref}/pay-method` | Troca entre Pix Automático e fatura |
+| `PUT /v1/customers/{ref}/price` | Preço especial (no Pix Automático, devolve o QR do novo valor) |
+| `POST /v1/customers/{ref}/cancel` | Cancela no fim do período |
+| `POST /v1/customers/{ref}/migrate` | Traz um cliente que já paga, ativo até `next_due_date` |
+| `GET /v1/customers/{ref}/subscription` | Assinatura, faturas e Pix Automático |
+
+Os eventos chegam no endereço da aplicação, assinados do mesmo jeito, com `X-Event-Id`. A aplicação ignora um `event_id` repetido e descarta um `version` menor que o último que guardou.
+
+### Simulando o banco
+
+Com `GATEWAY_BANK=simulated`, a api expõe o que o cliente faria no banco:
+
+```bash
+curl -X POST localhost:8080/dev/bank/charges/<bank_charge_id>/pay          # ou /fail, /cancel-by-payer
+curl -X POST localhost:8080/dev/bank/recurrences/<id da recorrência>/authorize   # ou /decline, /revoke
+```
 
 ## Estrutura
 
@@ -142,11 +205,13 @@ internal/            pacotes do projeto (não importáveis de fora)
   notify/            e-mails
   webhooks/          entrega dos eventos às aplicações
   httpapi/  hmacsig/ API HTTP e assinatura das chamadas
+  worker/  clock/    consumidores das filas e o relógio injetável
   scheduler/         rotinas periódicas com trava distribuída
   platform/          infraestrutura: postgres, rabbitmq, logging
+  testdb/  e2e/      apoio aos testes de integração e o teste de ponta a ponta
 migrations/          SQL versionado
-deploy/              Dockerfile e Compose
-docs/                arquitetura e notas de estudo
+deploy/              Dockerfile, Compose e Caddyfile
+docs/                arquitetura.md e conceitos.md (notas de estudo)
 ```
 
 Cada pacote tem os testes ao lado do código (`arquivo.go` + `arquivo_test.go`).

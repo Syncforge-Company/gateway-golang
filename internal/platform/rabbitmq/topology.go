@@ -84,5 +84,19 @@ func (t Topology) Declare(ch *amqp.Channel) error {
 	return nil
 }
 
+// PrefixedTopology is the production topology with every exchange and queue name
+// prefixed (tests run a whole gateway on a shared broker without touching the real
+// queues). retry nil means DefaultRetrySteps.
+func PrefixedTopology(prefix string, retry []RetryStep) Topology {
+	if retry == nil {
+		retry = DefaultRetrySteps
+	}
+	queues := map[string][]string{}
+	for q, keys := range Queues {
+		queues[prefix+q] = keys
+	}
+	return Topology{Exchange: prefix + Exchange, Queues: queues, Retry: retry}
+}
+
 // DeclareTopology declares the production topology.
 func DeclareTopology(ch *amqp.Channel) error { return DefaultTopology().Declare(ch) }

@@ -107,3 +107,10 @@ Notas de estudo: uma seção por tarefa do plano, com a decisão tomada e o porq
 - **Rotinas sem cron do sistema:** um processo que acorda a cada minuto e vê quais rotinas venceram (`scheduler_runs` guarda a última vez de cada uma).
 - **`pg_try_advisory_xact_lock`:** uma trava do Postgres por rotina, só durante a transação. Dois schedulers ligados: um pega a trava, o outro pula, e ninguém espera.
 - **O scheduler só publica comandos** (`job.<nome>` no outbox). Quem trabalha é o worker. Se o worker estiver parado, o comando espera na fila; se o RabbitMQ estiver parado, espera no outbox.
+
+## Task 14: imagem, Compose e ponta a ponta
+
+- **Uma imagem, vários processos:** o Dockerfile compila os seis programas numa imagem distroless (95 MB), e cada serviço do Compose escolhe o seu `entrypoint`. A mesma versão do código roda em todos.
+- **Healthcheck sem shell:** a imagem não tem `curl`, então a própria api responde `api healthcheck` consultando o `/healthz`.
+- **Perfis do Compose:** `make up` sobe só a infraestrutura; o perfil `app` traz os programas, `dev` o devapp e `prod` o Caddy com HTTPS.
+- **O ponta a ponta prova o sistema, não as peças:** relay, consumidores, banco simulado e duas aplicações rodam juntos num teste. Ele mostra que nenhum evento cruza de aplicação e que o ciclo do Pix Automático (autorizar, debitar, falhar, tentar de novo, pagar) chega inteiro à aplicação. As filas do teste têm um prefixo próprio, para não tocar nas do ambiente de desenvolvimento.

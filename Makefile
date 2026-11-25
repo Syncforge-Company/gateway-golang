@@ -57,18 +57,18 @@ up:
 
 ## down: para os containers (os dados ficam nos volumes)
 down:
-	@$(COMPOSE) --profile app down
+	@$(COMPOSE) --profile app --profile dev down
 
-## docker-run: sobe tudo no Docker, com a API compilada na imagem
+## docker-run: sobe tudo no Docker (api, relay, worker, scheduler e devapp)
 docker-run:
-	@$(COMPOSE) --profile app up -d --build --wait
+	@$(COMPOSE) --profile app --profile dev up -d --build
 
 ## docker-down: o mesmo que down
 docker-down: down
 
 ## logs: acompanha os logs dos containers
 logs:
-	@$(COMPOSE) --profile app logs -f
+	@$(COMPOSE) --profile app --profile dev logs -f
 
 ## test: testes de unidade (os de integração se pulam sem banco)
 test:

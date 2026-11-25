@@ -1,0 +1,6 @@
+# HTTPS automatic (Let's Encrypt) in front of the api. Only the api is public; the
+# /dev routes do not exist outside the simulated bank.
+{$GATEWAY_DOMAIN} {
+	encode gzip
+	reverse_proxy api:8080
+}

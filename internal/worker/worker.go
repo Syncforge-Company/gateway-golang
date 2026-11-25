@@ -24,6 +24,8 @@ type Worker struct {
 	Notifier  *notify.Notifier
 	Alert     func(ctx context.Context, msg rabbitmq.Message, err error)
 	Logger    *slog.Logger
+	Prefix    string               // queue name prefix (tests); empty in production
+	Retry     []rabbitmq.RetryStep // nil means the default steps
 }
 
 // Run consumes until ctx ends. If one consumer dies, Run returns its error so the
@@ -39,7 +41,8 @@ func (w *Worker) Run(ctx context.Context) error {
 	}
 	g, ctx := errgroup.WithContext(ctx)
 	for queue, handler := range consumers {
-		c := &rabbitmq.Consumer{Conn: w.Conn, Pool: w.Pool, Queue: queue, Name: queue, Alert: w.Alert, Logger: w.Logger}
+		q := w.Prefix + queue
+		c := &rabbitmq.Consumer{Conn: w.Conn, Pool: w.Pool, Queue: q, Name: q, Alert: w.Alert, Logger: w.Logger, Retry: w.Retry}
 		g.Go(func() error { return c.Run(ctx, handler) })
 	}
 	return g.Wait()

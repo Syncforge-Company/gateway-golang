@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -28,6 +29,10 @@ import (
 )
 
 func main() {
+	// "api healthcheck": the image has no shell nor curl, so the binary checks itself.
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		os.Exit(healthcheck())
+	}
 	logger := logging.New(os.Getenv("GATEWAY_LOG_LEVEL"))
 
 	// Ctrl+C or a SIGTERM (Docker stopping the container) cancels the context: stop gracefully.
@@ -103,4 +108,25 @@ func main() {
 		logger.Error("encerramento com erro", "err", err)
 	}
 	logger.Info("api encerrada")
+}
+
+// healthcheck asks this container's own api for /healthz: 0 when healthy, 1 otherwise.
+func healthcheck() int {
+	addr := os.Getenv("GATEWAY_HTTP_ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+	if strings.HasPrefix(addr, ":") {
+		addr = "127.0.0.1" + addr
+	}
+	client := &http.Client{Timeout: 3 * time.Second}
+	res, err := client.Get("http://" + addr + "/healthz")
+	if err != nil {
+		return 1
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return 1
+	}
+	return 0
 }
