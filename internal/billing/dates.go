@@ -52,3 +52,12 @@ func NextDueDate(prev time.Time, p Period, anchorDay int) time.Time {
 func daysIn(year int, month time.Month) int {
 	return time.Date(year, month+1, 0, 0, 0, 0, 0, time.UTC).Day()
 }
+
+// DaysBetween counts calendar days in Manaus from the day of from to the day of to
+// (negative when to is earlier).
+func DaysBetween(from, to time.Time) int {
+	a, b := LocalDate(from), LocalDate(to)
+	ua := time.Date(a.Year(), a.Month(), a.Day(), 0, 0, 0, 0, time.UTC)
+	ub := time.Date(b.Year(), b.Month(), b.Day(), 0, 0, 0, 0, time.UTC)
+	return int(ub.Sub(ua).Hours() / 24)
+}

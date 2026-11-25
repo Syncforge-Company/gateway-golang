@@ -15,3 +15,11 @@ Notas de estudo: uma seção por tarefa do plano, com a decisão tomada e o porq
 - **O plano é um dado:** o gateway só valida o formato do código (`^[a-z0-9][a-z0-9_-]{0,39}$`); quem sabe quais planos existem é a aplicação.
 - **Dia âncora:** a data de vencimento guarda o dia original (31) e cai no último dia dos meses menores, voltando ao 31 quando o mês tem.
 - **`time/tzdata`:** embute o banco de fusos no binário, porque a imagem distroless não tem `/usr/share/zoneinfo`.
+
+## Task 3: máquinas de estados
+
+- **Cada transição é um método** que confere o estado de origem e devolve `ErrInvalidTransition` quando não pode. Nenhum código fora do pacote muda `Status` na mão.
+- **`Version`** sobe a cada mudança: serve de trava otimista no banco (`UPDATE … WHERE version = $old`) e deixa a aplicação descartar um evento mais velho que chegou depois.
+- **Transições idempotentes na recorrência:** repetir `Authorize` devolve `false, nil`. Um aviso do banco que chega duas vezes não gera dois eventos.
+- **Regra de terceiros como dado:** os prazos do Pix Automático (2 a 10 dias, 3 tentativas em 7 dias) são constantes com a origem no comentário. O domínio decide quando tentar de novo; o banco só executa.
+- **Pagamento confirmado nunca se perde:** uma fatura cancelada que o banco diz que foi paga vira paga. Ignorar dinheiro recebido seria o pior erro de um sistema de cobrança.
