@@ -48,3 +48,12 @@ Notas de estudo: uma seção por tarefa do plano, com a decisão tomada e o porq
 - **`FOR UPDATE SKIP LOCKED`:** dois relays ligados pegam linhas diferentes, sem esperar um pelo outro.
 - **Topologia como código:** exchange `gateway.events` (topic), uma fila por responsabilidade, quatro filas de espera por fila (1 min, 5 min, 30 min, 2 h) com TTL que devolvem a mensagem para a fila principal (*dead-letter*), e uma DLQ. A `Topology` é um valor: os testes declaram uma de mentira, com TTL de 100 ms e nomes únicos.
 - **Interface onde é usada:** o pacote `outbox` declara `Publisher` com o único método de que precisa; o `rabbitmq.Publisher` a satisfaz sem saber disso.
+
+## Task 7: consumidor idempotente, tentativas e DLQ
+
+- **"Pelo menos uma vez" + idempotência = efeito uma vez só:** o RabbitMQ pode entregar a mesma mensagem duas vezes. O consumidor grava `(consumidor, message_id)` no `inbox` na mesma transação do efeito; uma repetida é reconhecida e só confirmada (ack).
+- **O handler roda dentro da transação do consumidor:** se ele falhar, tudo o que gravou é desfeito junto, inclusive o que pôs no outbox.
+- **Tentativas sem travar a fila:** em erro, a mensagem é republicada numa fila de espera (1 min, 5 min, 30 min, 2 h) com `x-attempt` +1, e a original é confirmada. A fila principal segue com as outras mensagens. O TTL devolve a mensagem depois.
+- **A chave original viaja num cabeçalho** (`x-routing-key`), porque a fila de espera devolve a mensagem com o nome da fila.
+- **Erro permanente** (`ErrPermanent`) ou tentativas esgotadas: vai para a DLQ com `x-error`, e o `Alert` avisa a equipe.
+- **Encerramento gracioso:** ao receber o sinal, o consumidor para de pedir mensagens e termina a que está em andamento (`context.WithoutCancel`).
