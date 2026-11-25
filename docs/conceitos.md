@@ -75,3 +75,11 @@ Notas de estudo: uma seção por tarefa do plano, com a decisão tomada e o porq
 - **Rotinas por aplicação e por item:** cada rotina percorre as aplicações com a política de cada uma, e cada assinatura roda na própria transação; a falha de uma não para as outras (`errors.Join`).
 - **Pagou atrasado, volta:** a assinatura cancelada por falta de pagamento deixa a fatura aberta. Se o cliente paga depois, ela é reativada, com o novo ciclo começando no dia do pagamento.
 - **Ordem no outbox:** `created_at` é o mesmo para toda a transação (`now()`), então a ordem de publicação vem de uma coluna `seq` (identity).
+
+## Task 10: Pix Automático
+
+- **Chamada externa idempotente dentro da transação:** a recorrência é gravada primeiro, e o id dela vai para o banco. Se o commit falhar depois da chamada, a próxima tentativa manda o mesmo id e o banco devolve a mesma recorrência.
+- **Ordem que protege o cliente:** numa mudança de valor, a recorrência antiga é cancelada no banco **antes** de a nova ser criada. Um erro no meio deixa o cliente sem débito automático (o período sai como fatura avulsa), nunca cobrado no valor velho.
+- **Savepoint para degradar:** a fatura automática é tentada dentro de um *savepoint* (`tx.Begin` numa transação já aberta). Se o banco recusar a janela ou a autorização, só o savepoint é desfeito e a fatura avulsa é criada na mesma transação.
+- **O domínio decide, o banco executa:** quando tentar de novo (dia seguinte, até 3 vezes, até 7 dias) é regra da fatura (`CanRetry`, `RetriesExhausted`); o banco só recebe o pedido.
+- **Um aviso, um efeito:** `VerifyRecurrence` consulta o banco, aplica só o que mudou e não publica nada quando o aviso é repetido.
