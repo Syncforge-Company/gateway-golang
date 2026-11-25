@@ -1,0 +1,70 @@
+package config
+
+import (
+	"encoding/base64"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// setRequired sets the three required variables with valid fake values.
+func setRequired(t *testing.T) {
+	t.Helper()
+	t.Setenv("GATEWAY_DATABASE_URL", "postgres://u:p@localhost:5432/db")
+	t.Setenv("GATEWAY_AMQP_URL", "amqp://u:p@localhost:5672/")
+	t.Setenv("GATEWAY_MASTER_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+}
+
+func TestLoadFailsWithoutRequired(t *testing.T) {
+	setRequired(t)
+	t.Setenv("GATEWAY_DATABASE_URL", "")
+
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "GATEWAY_DATABASE_URL") {
+		t.Fatalf("Load() error = %v, want one citing GATEWAY_DATABASE_URL", err)
+	}
+}
+
+func TestLoadRejectsShortMasterKey(t *testing.T) {
+	setRequired(t)
+	short := base64.StdEncoding.EncodeToString([]byte("0123456789abcdef"))
+	t.Setenv("GATEWAY_MASTER_KEY", short)
+
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "GATEWAY_MASTER_KEY") {
+		t.Fatalf("Load() error = %v, want one citing GATEWAY_MASTER_KEY", err)
+	}
+	if strings.Contains(err.Error(), short) {
+		t.Fatalf("error leaks the key value: %v", err)
+	}
+}
+
+func TestLoadDefaults(t *testing.T) {
+	setRequired(t)
+	for _, name := range []string{
+		"GATEWAY_ENV", "GATEWAY_HTTP_ADDR", "GATEWAY_BANK", "GATEWAY_TRIAL_DAYS",
+		"GATEWAY_INVOICE_LEAD_DAYS", "GATEWAY_GRACE_DAYS", "GATEWAY_DUE_REMINDER_DAYS",
+		"GATEWAY_TRIAL_REMINDER_DAYS",
+	} {
+		t.Setenv(name, "")
+	}
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+
+	want := PolicyConfig{TrialDays: 14, InvoiceLeadDays: 5, GraceDays: 3, DueReminderDays: 3, TrialReminderDays: []int{3, 1}}
+	if !reflect.DeepEqual(cfg.Policy, want) {
+		t.Errorf("Policy = %+v, want %+v", cfg.Policy, want)
+	}
+	if cfg.Env != "prod" {
+		t.Errorf("Env = %q, want prod", cfg.Env)
+	}
+	if cfg.HTTPAddr != ":8080" {
+		t.Errorf("HTTPAddr = %q, want :8080", cfg.HTTPAddr)
+	}
+	if cfg.BankProvider != "simulated" {
+		t.Errorf("BankProvider = %q, want simulated", cfg.BankProvider)
+	}
+}

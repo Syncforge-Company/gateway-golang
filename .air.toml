@@ -1,0 +1,31 @@
+# Recarga automática da API (make watch). Adaptado do go-blueprint.
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  cmd = "go build -o ./tmp/api ./cmd/api"
+  bin = "./tmp/api"
+  delay = 1000
+  include_ext = ["go", "html", "tmpl", "sql"]
+  exclude_dir = ["tmp", "bin", "deploy", "docs", "vendor", "testdata"]
+  exclude_regex = ["_test\\.go$"]
+  log = "build-errors.log"
+  # SIGINT em vez de matar: a API faz o encerramento gracioso antes de reiniciar.
+  send_interrupt = true
+  kill_delay = "6s"
+  stop_on_error = true
+
+[color]
+  build = "yellow"
+  main = "magenta"
+  runner = "green"
+  watcher = "cyan"
+
+[log]
+  time = false
+
+[misc]
+  clean_on_exit = true
+
+[screen]
+  keep_scroll = true
