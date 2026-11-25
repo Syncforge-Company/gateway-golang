@@ -57,3 +57,13 @@ func InsertApp(t testing.TB, pool *pgxpool.Pool, slug string) string {
 	}
 	return id
 }
+
+// AMQPURL returns the test RabbitMQ URL, skipping the test without it.
+func AMQPURL(t testing.TB) string {
+	t.Helper()
+	url := os.Getenv("GATEWAY_TEST_AMQP_URL")
+	if url == "" {
+		t.Skip("GATEWAY_TEST_AMQP_URL não definida: teste de integração pulado")
+	}
+	return url
+}

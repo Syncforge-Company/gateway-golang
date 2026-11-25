@@ -40,3 +40,11 @@ Notas de estudo: uma seção por tarefa do plano, com a decisão tomada e o porq
 - **O segredo aparece uma vez:** na criação e na troca. Depois disso, nem o `apps list` mostra.
 - **Uma linha de comando testável:** `cli.Run(ctx, args, stdout, stderr, reg) int`. O `main` só monta as peças e chama `os.Exit` com o código (0 ok, 1 erro, 2 uso errado), e os testes chamam `Run` com buffers.
 - **Antecedência entre 2 e 10 dias:** no Pix Automático a cobrança vai ao banco no mesmo dia em que a fatura nasce, então a política de cada aplicação herda a janela do regulamento.
+
+## Task 6: outbox, topologia e relay
+
+- **Transactional outbox:** a mudança e a mensagem que a anuncia são gravadas na mesma transação. Ou as duas existem, ou nenhuma. O `relay` entrega depois; se o RabbitMQ cair, a mensagem espera no Postgres.
+- **Publisher confirms:** o relay só marca a linha como publicada depois de o broker confirmar. Se algo falhar no meio, a transação desfaz e o lote volta no próximo ciclo. Uma linha pode sair duas vezes, e por isso os consumidores são idempotentes (Task 7).
+- **`FOR UPDATE SKIP LOCKED`:** dois relays ligados pegam linhas diferentes, sem esperar um pelo outro.
+- **Topologia como código:** exchange `gateway.events` (topic), uma fila por responsabilidade, quatro filas de espera por fila (1 min, 5 min, 30 min, 2 h) com TTL que devolvem a mensagem para a fila principal (*dead-letter*), e uma DLQ. A `Topology` é um valor: os testes declaram uma de mentira, com TTL de 100 ms e nomes únicos.
+- **Interface onde é usada:** o pacote `outbox` declara `Publisher` com o único método de que precisa; o `rabbitmq.Publisher` a satisfaz sem saber disso.
