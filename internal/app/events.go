@@ -55,6 +55,7 @@ type InvoiceSnapshot struct {
 	DueDate       time.Time  `json:"due_date"`
 	Method        string     `json:"method"`
 	Status        string     `json:"status"`
+	BankChargeID  string     `json:"bank_charge_id,omitempty"`
 	PixCopyPaste  string     `json:"pix_copy_paste,omitempty"`
 	BoletoLine    string     `json:"boleto_line,omitempty"`
 	BoletoURL     string     `json:"boleto_url,omitempty"`
@@ -85,7 +86,7 @@ func SnapshotOf(sub billing.Subscription, autopay *billing.Recurrence) Subscript
 // InvoiceSnapshotOf describes an invoice for an event or an API answer.
 func InvoiceSnapshotOf(inv billing.Invoice) *InvoiceSnapshot {
 	snap := &InvoiceSnapshot{ID: inv.ID, AmountCents: int64(inv.AmountCents), DueDate: inv.DueDate, Method: string(inv.Method),
-		Status: string(inv.Status), PixCopyPaste: inv.PixCopyPaste, BoletoLine: inv.BoletoLine, BoletoURL: inv.BoletoURL,
+		Status: string(inv.Status), BankChargeID: inv.BankChargeID, PixCopyPaste: inv.PixCopyPaste, BoletoLine: inv.BoletoLine, BoletoURL: inv.BoletoURL,
 		Retries: inv.Retries}
 	if next, ok := inv.NextRetryDate(); ok {
 		snap.NextRetryDate = &next

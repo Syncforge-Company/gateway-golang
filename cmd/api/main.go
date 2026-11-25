@@ -1,11 +1,10 @@
-// Command api is the gateway's HTTP entry point. For now it answers GET / and GET /healthz
-// (which checks the database); the routes for the applications and the bank come next.
-// main only wires the pieces: configuration, logger, connections.
+// Command api is the gateway's HTTP entry point: the applications' API, the bank's
+// webhook and, with the simulated bank, the development routes. main only wires the
+// pieces: configuration, logger, connections, dependencies.
 package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
@@ -13,11 +12,19 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5"
 
+	"github.com/Syncforge-Company/gateway-golang/internal/app"
+	"github.com/Syncforge-Company/gateway-golang/internal/apps"
+	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
+	"github.com/Syncforge-Company/gateway-golang/internal/billing"
+	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/config"
+	"github.com/Syncforge-Company/gateway-golang/internal/httpapi"
+	"github.com/Syncforge-Company/gateway-golang/internal/outbox"
 	"github.com/Syncforge-Company/gateway-golang/internal/platform/logging"
 	"github.com/Syncforge-Company/gateway-golang/internal/platform/postgres"
+	"github.com/Syncforge-Company/gateway-golang/internal/store"
 )
 
 func main() {
@@ -32,7 +39,11 @@ func main() {
 		logger.Error("configuração inválida (copie .env.example para .env e rode make up)", "err", err)
 		os.Exit(1)
 	}
-	addr := cfg.HTTPAddr
+	defaults := billing.Policy(cfg.Policy)
+	if err := apps.ValidatePolicy(defaults); err != nil {
+		logger.Error("política padrão inválida", "err", err)
+		os.Exit(1)
+	}
 
 	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -40,17 +51,45 @@ func main() {
 		os.Exit(1)
 	}
 	defer pool.Close()
+	if err := postgres.Migrate(ctx, cfg.DatabaseURL); err != nil {
+		logger.Error("migrations", "err", err)
+		os.Exit(1)
+	}
+
+	if cfg.BankProvider != "simulated" {
+		logger.Error("banco não suportado nesta fase", "bank", cfg.BankProvider)
+		os.Exit(1)
+	}
+	// The simulated bank's notices go to the same queue a real webhook would reach.
+	sim := simulated.New(clock.Real{}, func(n simulated.Notice) {
+		key, field := "charge.verify", "charge_id"
+		if n.Kind == "recurrence" {
+			key, field = "recurrence.verify", "recurrence_id"
+		}
+		err := postgres.WithTx(context.Background(), pool, func(tx pgx.Tx) error {
+			_, err := outbox.Add(context.Background(), tx, key, map[string]string{field: n.ID})
+			return err
+		})
+		if err != nil {
+			logger.Error("banco simulado: aviso não enfileirado", "kind", n.Kind, "err", err)
+		}
+	})
+
+	reg := &apps.Registry{Pool: pool, Key: cfg.MasterKey, Env: cfg.Env}
+	svc := &app.Service{Pool: pool, Repo: store.Store{}, Apps: reg, Bank: sim, Clock: clock.Real{}, Defaults: defaults}
+	api := &httpapi.Server{Registry: reg, Service: svc, Pool: pool, Sim: sim, WebhookSecret: cfg.BankWebhookSecret,
+		Clock: clock.Real{}, Logger: logger}
 
 	server := &http.Server{
-		Addr:         addr,
-		Handler:      routes(pool),
+		Addr:         cfg.HTTPAddr,
+		Handler:      api.Handler(),
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 15 * time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
 
 	go func() {
-		logger.Info("api ouvindo", "addr", addr)
+		logger.Info("api ouvindo", "addr", cfg.HTTPAddr, "bank", cfg.BankProvider)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error("api parou com erro", "err", err)
 			stop()
@@ -64,27 +103,4 @@ func main() {
 		logger.Error("encerramento com erro", "err", err)
 	}
 	logger.Info("api encerrada")
-}
-
-func routes(pool *pgxpool.Pool) http.Handler {
-	mux := http.NewServeMux()
-	// Route patterns: method + path; "{$}" means exactly "/", not every path.
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"service": "syncforge-gateway", "status": "ok"})
-	})
-	// 503 when the database does not answer, so Docker and the proxy stop sending traffic.
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		if err := postgres.Ping(r.Context(), pool); err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "degraded", "database": "down"})
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "database": "up"})
-	})
-	return mux
-}
-
-func writeJSON(w http.ResponseWriter, status int, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
 }

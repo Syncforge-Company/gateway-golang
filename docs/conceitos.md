@@ -83,3 +83,12 @@ Notas de estudo: uma seção por tarefa do plano, com a decisão tomada e o porq
 - **Savepoint para degradar:** a fatura automática é tentada dentro de um *savepoint* (`tx.Begin` numa transação já aberta). Se o banco recusar a janela ou a autorização, só o savepoint é desfeito e a fatura avulsa é criada na mesma transação.
 - **O domínio decide, o banco executa:** quando tentar de novo (dia seguinte, até 3 vezes, até 7 dias) é regra da fatura (`CanRetry`, `RetriesExhausted`); o banco só recebe o pedido.
 - **Um aviso, um efeito:** `VerifyRecurrence` consulta o banco, aplica só o que mudou e não publica nada quando o aviso é repetido.
+
+## Task 11: API HTTP, autenticação e webhook do banco
+
+- **Handlers finos:** decodificam, validam, chamam o serviço e respondem. Regra de negócio nenhuma mora no handler.
+- **Middleware de autenticação:** acha a aplicação pelo `X-App`, confere o `X-Signature` com o segredo dela e guarda a aplicação no `context`. Aplicação desconhecida, desativada ou assinatura errada recebem o mesmo 401, para a resposta não revelar qual foi.
+- **HMAC com carimbo de tempo:** `t=<unix>,v1=<hex>` assina `"<t>.<corpo>"`. Uma requisição capturada não serve depois de 5 minutos, e a comparação é em tempo constante (`hmac.Equal`).
+- **O webhook só enfileira:** o corpo do aviso do banco nunca dá baixa. Ele vira `charge.verify` ou `recurrence.verify` no outbox, e o worker confere na API do banco.
+- **Erros sem vazamento:** os erros conhecidos viram códigos (`not_found`, `trial_used`, `invalid_transition`…); o resto vira 500 com "Erro interno." e o detalhe só vai para o log.
+- **Padrões de rota do `net/http`:** `POST /v1/customers/{ref}/trial` já traz o método, e `r.PathValue("ref")` lê o parâmetro, sem biblioteca de roteamento.
