@@ -74,9 +74,9 @@ logs:
 test:
 	@go test ./...
 
-## itest: todos os testes, com o Postgres e o RabbitMQ do Compose
+## itest: todos os testes, com o Postgres e o RabbitMQ do Compose (um pacote por vez: cada um recria o banco de teste)
 itest: up
-	@go test -count=1 ./...
+	@go test -count=1 -p 1 ./...
 
 ## vet: análise estática e formatação
 vet:

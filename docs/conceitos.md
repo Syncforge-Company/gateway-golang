@@ -23,3 +23,12 @@ Notas de estudo: uma seção por tarefa do plano, com a decisão tomada e o porq
 - **Transições idempotentes na recorrência:** repetir `Authorize` devolve `false, nil`. Um aviso do banco que chega duas vezes não gera dois eventos.
 - **Regra de terceiros como dado:** os prazos do Pix Automático (2 a 10 dias, 3 tentativas em 7 dias) são constantes com a origem no comentário. O domínio decide quando tentar de novo; o banco só executa.
 - **Pagamento confirmado nunca se perde:** uma fatura cancelada que o banco diz que foi paga vira paga. Ignorar dinheiro recebido seria o pior erro de um sistema de cobrança.
+
+## Task 4: Postgres, migrations e repositório
+
+- **Migrations embutidas (`embed` + goose):** o binário carrega o próprio schema e aplica o que falta na partida da api.
+- **A transação é de quem chama:** cada método do `store` recebe o `pgx.Tx`. Quem decide o que vai junto num commit é o caso de uso, não o repositório.
+- **`WithTx`:** abre, roda a função e faz commit; num erro ou num panic, desfaz. O panic continua depois do rollback, para não esconder o bug.
+- **Trava otimista:** `UPDATE … WHERE id = $1 AND version = $old`. Zero linhas afetadas quer dizer que outra transação mudou a assinatura primeiro (`ErrConflict`).
+- **Regra no banco:** um índice único parcial (`WHERE status IN ('pending','authorized')`) garante uma recorrência viva por assinatura mesmo com duas chamadas ao mesmo tempo.
+- **Isolamento:** toda consulta de cliente leva o `application_id` no `WHERE`; o cliente de outra aplicação simplesmente não existe para quem pergunta.
