@@ -63,6 +63,9 @@ CREATE TABLE invoices (
     period_end      timestamptz NOT NULL,
     status          text NOT NULL,
     bank_charge_id  text,
+    pix_copy_paste  text NOT NULL DEFAULT '',
+    boleto_line     text NOT NULL DEFAULT '',
+    boleto_url      text NOT NULL DEFAULT '',
     paid_at         timestamptz,
     retries         int NOT NULL DEFAULT 0,
     failed_at       timestamptz,
@@ -96,13 +99,14 @@ CREATE UNIQUE INDEX recurrences_one_live_key ON recurrences (subscription_id) WH
 
 CREATE TABLE outbox (
     id           uuid PRIMARY KEY,
+    seq          bigint GENERATED ALWAYS AS IDENTITY, -- publish order (created_at is the same for a whole transaction)
     routing_key  text NOT NULL,
     payload      jsonb NOT NULL,
     headers      jsonb NOT NULL DEFAULT '{}',
     created_at   timestamptz NOT NULL DEFAULT now(),
     published_at timestamptz
 );
-CREATE INDEX outbox_unpublished_idx ON outbox (created_at) WHERE published_at IS NULL;
+CREATE INDEX outbox_unpublished_idx ON outbox (seq) WHERE published_at IS NULL;
 
 CREATE TABLE inbox (
     consumer     text NOT NULL,

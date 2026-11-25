@@ -1,0 +1,452 @@
+package app_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Syncforge-Company/gateway-golang/internal/app"
+	"github.com/Syncforge-Company/gateway-golang/internal/apps"
+	"github.com/Syncforge-Company/gateway-golang/internal/bank"
+	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
+	"github.com/Syncforge-Company/gateway-golang/internal/billing"
+	"github.com/Syncforge-Company/gateway-golang/internal/clock"
+	"github.com/Syncforge-Company/gateway-golang/internal/store"
+	"github.com/Syncforge-Company/gateway-golang/internal/testdb"
+)
+
+var ctx = context.Background()
+
+var defaults = billing.Policy{TrialDays: 14, InvoiceLeadDays: 5, GraceDays: 3, DueReminderDays: 3, TrialReminderDays: []int{3, 1}}
+
+func at(m time.Month, d int) time.Time { return time.Date(2027, m, d, 12, 0, 0, 0, billing.Manaus) }
+
+func date(m time.Month, d int) time.Time { return time.Date(2027, m, d, 0, 0, 0, 0, billing.Manaus) }
+
+type env struct {
+	t    *testing.T
+	pool *pgxpool.Pool
+	svc  *app.Service
+	clk  *clock.Manual
+	bank *simulated.Bank
+	a, b apps.Application
+}
+
+func intp(n int) *int { return &n }
+
+// newEnv has two applications: A with the default 14-day trial and B without trial;
+// B's invoice lead can be overridden.
+func newEnv(t *testing.T, bLead int) *env {
+	t.Helper()
+	pool := testdb.Fresh(t)
+	reg := &apps.Registry{Pool: pool, Key: [32]byte{3}, Env: "prod"}
+	mk := func(slug string, o apps.PolicyOverrides) apps.Application {
+		a, _, err := reg.Create(ctx, apps.NewApplication{Slug: slug, Name: "App " + slug, EventsURL: "https://" + slug + ".example/e",
+			SenderName: "Equipe " + slug, ReplyTo: "c@" + slug + ".example", PanelURL: "https://" + slug + ".example",
+			InvoiceDescription: "Licença " + slug, Overrides: o})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	clk := clock.NewManual(at(3, 1))
+	e := &env{t: t, pool: pool, clk: clk, bank: simulated.New(clk, nil)}
+	e.a = mk("app-a", apps.PolicyOverrides{})
+	bo := apps.PolicyOverrides{TrialDays: intp(0)}
+	if bLead != 0 {
+		bo.InvoiceLeadDays = intp(bLead)
+	}
+	e.b = mk("app-b", bo)
+	e.svc = &app.Service{Pool: pool, Repo: store.Store{}, Apps: reg, Bank: e.bank, Clock: clk, Defaults: defaults}
+	return e
+}
+
+func customer(ref, doc string) billing.Customer {
+	return billing.Customer{Ref: ref, Name: "Cliente " + ref, Document: doc, Email: ref + "@cliente.example"}
+}
+
+type outboxRow struct {
+	Key   string
+	Event app.Event
+}
+
+func (e *env) outbox() []outboxRow {
+	e.t.Helper()
+	rows, err := e.pool.Query(ctx, `SELECT routing_key, payload FROM outbox ORDER BY seq`)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []outboxRow
+	for rows.Next() {
+		var r outboxRow
+		var payload []byte
+		if err := rows.Scan(&r.Key, &payload); err != nil {
+			e.t.Fatal(err)
+		}
+		_ = json.Unmarshal(payload, &r.Event)
+		out = append(out, r)
+	}
+	return out
+}
+
+func (e *env) keys() []string {
+	var ks []string
+	for _, r := range e.outbox() {
+		ks = append(ks, r.Key)
+	}
+	return ks
+}
+
+func (e *env) count(key string) int {
+	n := 0
+	for _, k := range e.keys() {
+		if k == key {
+			n++
+		}
+	}
+	return n
+}
+
+func (e *env) sub(a apps.Application, ref string) app.SubscriptionView {
+	e.t.Helper()
+	v, err := e.svc.GetSubscription(ctx, a, ref)
+	if err != nil {
+		e.t.Fatalf("GetSubscription(%s, %s): %v", a.Slug, ref, err)
+	}
+	return v
+}
+
+func (e *env) migrate(a apps.Application, ref string, next time.Time) {
+	e.t.Helper()
+	err := e.svc.Migrate(ctx, a, app.MigrateInput{Customer: customer(ref, "doc-"+a.Slug+ref), Plan: "plus", Period: billing.PeriodMonthly, Price: 6000, NextDueDate: next})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func (e *env) run(name string, fn func(context.Context) error) {
+	e.t.Helper()
+	if err := fn(ctx); err != nil {
+		e.t.Fatalf("%s: %v", name, err)
+	}
+}
+
+func TestStartTrialTwiceSameDocumentFails(t *testing.T) {
+	e := newEnv(t, 0)
+	if _, err := e.svc.StartTrial(ctx, e.a, app.StartTrialInput{Customer: customer("1", "111"), Plan: "plus"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := e.svc.StartTrial(ctx, e.a, app.StartTrialInput{Customer: customer("2", "111"), Plan: "plus"})
+	if !errors.Is(err, app.ErrTrialUsed) {
+		t.Fatalf("err = %v, want ErrTrialUsed", err)
+	}
+	if e.count("subscription.trial_started") != 1 {
+		t.Fatalf("outbox = %v", e.keys())
+	}
+}
+
+func TestStartTrialAppWithoutTrialFails(t *testing.T) {
+	e := newEnv(t, 0)
+	_, err := e.svc.StartTrial(ctx, e.b, app.StartTrialInput{Customer: customer("1", "111"), Plan: "plus"})
+	if !errors.Is(err, billing.ErrNoTrial) {
+		t.Fatalf("err = %v, want ErrNoTrial", err)
+	}
+}
+
+func subscribe(t *testing.T, e *env, a apps.Application, ref string) (billing.Invoice, bank.Charge) {
+	t.Helper()
+	inv, ch, err := e.svc.Subscribe(ctx, a, app.SubscribeInput{Customer: customer(ref, "doc-"+ref), Plan: "plus", Period: billing.PeriodMonthly, Price: 6000, Method: billing.MethodPix})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return inv, ch
+}
+
+func TestSubscribeWithoutTrialCreatesSubscription(t *testing.T) {
+	e := newEnv(t, 0)
+	inv, ch := subscribe(t, e, e.b, "1")
+	if inv.Status != billing.InvoiceOpen || inv.AmountCents != 6000 || inv.BankChargeID != ch.ID || ch.PixCopyPaste == "" {
+		t.Fatalf("invoice = %+v, charge = %+v", inv, ch)
+	}
+	v := e.sub(e.b, "1")
+	if v.Subscription.Status != billing.StatusTrialExpired || len(v.Invoices) != 1 {
+		t.Fatalf("view = %+v", v)
+	}
+	rows := e.outbox()
+	if len(rows) != 1 || rows[0].Key != "invoice.created" || rows[0].Event.Application != "app-b" || rows[0].Event.Invoice == nil || rows[0].Event.Invoice.PixCopyPaste == "" {
+		t.Fatalf("outbox = %+v", rows)
+	}
+}
+
+func TestSubscribeReturnsOpenInvoiceIfExists(t *testing.T) {
+	e := newEnv(t, 0)
+	first, _ := subscribe(t, e, e.b, "1")
+	second, ch := subscribe(t, e, e.b, "1")
+	if first.ID != second.ID || ch.ID != first.BankChargeID {
+		t.Fatalf("first %s, second %s", first.ID, second.ID)
+	}
+	if e.count("invoice.created") != 1 {
+		t.Fatalf("outbox = %v", e.keys())
+	}
+}
+
+func TestVerifyChargePaidActivatesAndPublishes(t *testing.T) {
+	e := newEnv(t, 0)
+	if _, err := e.svc.StartTrial(ctx, e.a, app.StartTrialInput{Customer: customer("1", "111"), Plan: "plus"}); err != nil {
+		t.Fatal(err)
+	}
+	e.clk.Set(at(3, 5))
+	inv, _ := subscribe(t, e, e.a, "1")
+	if err := e.bank.Pay(inv.BankChargeID, at(3, 5)); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.VerifyCharge(ctx, inv.BankChargeID); err != nil {
+		t.Fatal(err)
+	}
+	v := e.sub(e.a, "1")
+	if v.Subscription.Status != billing.StatusActive || !v.Subscription.CurrentPeriodEnd.Equal(date(4, 5)) {
+		t.Fatalf("sub = %+v", v.Subscription)
+	}
+	rows := e.outbox()
+	last := rows[len(rows)-2:]
+	if last[0].Key != "invoice.paid" || last[1].Key != "subscription.activated" || last[1].Event.Application != "app-a" || last[1].Event.Subscription.Status != "active" {
+		t.Fatalf("outbox = %v", e.keys())
+	}
+}
+
+func TestVerifyChargeTwiceMarksPaidOnce(t *testing.T) {
+	e := newEnv(t, 0)
+	inv, _ := subscribe(t, e, e.b, "1")
+	_ = e.bank.Pay(inv.BankChargeID, at(3, 1))
+	e.run("verify", func(c context.Context) error { return e.svc.VerifyCharge(c, inv.BankChargeID) })
+	before := len(e.outbox())
+	e.run("verify again", func(c context.Context) error { return e.svc.VerifyCharge(c, inv.BankChargeID) })
+	if after := len(e.outbox()); after != before {
+		t.Fatalf("outbox grew from %d to %d", before, after)
+	}
+}
+
+func TestVerifyChargeIgnoresPending(t *testing.T) {
+	e := newEnv(t, 0)
+	inv, _ := subscribe(t, e, e.b, "1")
+	before := len(e.outbox())
+	e.run("verify", func(c context.Context) error { return e.svc.VerifyCharge(c, inv.BankChargeID) })
+	if len(e.outbox()) != before || e.sub(e.b, "1").Subscription.Status != billing.StatusTrialExpired {
+		t.Fatal("a pending charge changed something")
+	}
+}
+
+func TestVerifyChargeUnknownIsError(t *testing.T) {
+	e := newEnv(t, 0)
+	if err := e.svc.VerifyCharge(ctx, "sim-ch-999"); !errors.Is(err, app.ErrUnknownCharge) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestLatePaymentReactivatesCanceled(t *testing.T) {
+	e := newEnv(t, 0)
+	e.clk.Set(at(3, 10))
+	first, _ := subscribe(t, e, e.b, "1")
+	_ = e.bank.Pay(first.BankChargeID, at(3, 10))
+	e.run("verify", func(c context.Context) error { return e.svc.VerifyCharge(c, first.BankChargeID) })
+
+	e.clk.Set(at(4, 5))
+	e.run("generate", e.svc.GenerateDueInvoices)
+	e.clk.Set(at(4, 11))
+	e.run("overdue", e.svc.MarkOverdue)
+	e.clk.Set(at(4, 14))
+	e.run("cancel", e.svc.CancelOverdue)
+	v := e.sub(e.b, "1")
+	if v.Subscription.Status != billing.StatusCanceled {
+		t.Fatalf("status = %s", v.Subscription.Status)
+	}
+
+	renewal := v.Invoices[0]
+	e.clk.Set(at(4, 16))
+	if err := e.bank.Pay(renewal.BankChargeID, at(4, 16)); err != nil {
+		t.Fatalf("the late boleto could not be paid: %v", err)
+	}
+	e.run("verify late", func(c context.Context) error { return e.svc.VerifyCharge(c, renewal.BankChargeID) })
+	v = e.sub(e.b, "1")
+	if v.Subscription.Status != billing.StatusActive || !v.Subscription.CurrentPeriodEnd.Equal(date(5, 16)) {
+		t.Fatalf("after late payment: %+v", v.Subscription)
+	}
+	if e.count("subscription.reactivated") != 1 {
+		t.Fatalf("outbox = %v", e.keys())
+	}
+}
+
+func TestMigrateCustomYearly(t *testing.T) {
+	e := newEnv(t, 0)
+	err := e.svc.Migrate(ctx, e.a, app.MigrateInput{Customer: customer("dg", "dg-doc"), Plan: "plus", Period: billing.PeriodYearly, Price: 30000, Custom: true, NextDueDate: date(6, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := e.sub(e.a, "dg")
+	s := v.Subscription
+	if s.Status != billing.StatusActive || s.PriceCents != 30000 || !s.CustomPrice || s.PayMethod != billing.PayInvoice || s.Period != billing.PeriodYearly {
+		t.Fatalf("migrated = %+v", s)
+	}
+	e.clk.Set(at(5, 26))
+	e.run("generate", e.svc.GenerateDueInvoices)
+	if n := len(e.sub(e.a, "dg").Invoices); n != 0 {
+		t.Fatalf("invoices on 26/05 = %d", n)
+	}
+	e.clk.Set(at(5, 27))
+	e.run("generate", e.svc.GenerateDueInvoices)
+	invs := e.sub(e.a, "dg").Invoices
+	if len(invs) != 1 || invs[0].AmountCents != 30000 || !invs[0].DueDate.Equal(date(6, 1)) {
+		t.Fatalf("invoices on 27/05 = %+v", invs)
+	}
+}
+
+func TestGenerateDueInvoicesUsesAppPolicy(t *testing.T) {
+	e := newEnv(t, 10)
+	e.migrate(e.a, "1", date(4, 20))
+	e.migrate(e.b, "1", date(4, 20))
+	e.clk.Set(at(4, 10))
+	e.run("generate", e.svc.GenerateDueInvoices)
+	if len(e.sub(e.a, "1").Invoices) != 0 || len(e.sub(e.b, "1").Invoices) != 1 {
+		t.Fatal("on 10/04 only B (lead 10) should have an invoice")
+	}
+	e.clk.Set(at(4, 15))
+	e.run("generate", e.svc.GenerateDueInvoices)
+	if len(e.sub(e.a, "1").Invoices) != 1 || len(e.sub(e.b, "1").Invoices) != 1 {
+		t.Fatal("on 15/04 A gets its invoice and B no second one")
+	}
+}
+
+func TestOverdueThenCancelAfterGrace(t *testing.T) {
+	e := newEnv(t, 0)
+	e.migrate(e.a, "1", date(4, 10))
+	e.clk.Set(at(4, 5))
+	e.run("generate", e.svc.GenerateDueInvoices)
+	e.clk.Set(at(4, 10))
+	e.run("overdue on the due date", e.svc.MarkOverdue)
+	if e.sub(e.a, "1").Subscription.Status != billing.StatusActive {
+		t.Fatal("past due on the due date itself")
+	}
+	e.clk.Set(at(4, 11))
+	e.run("overdue", e.svc.MarkOverdue)
+	if e.sub(e.a, "1").Subscription.Status != billing.StatusPastDue || e.count("subscription.past_due") != 1 {
+		t.Fatalf("after 11/04: %v", e.keys())
+	}
+	e.clk.Set(at(4, 13))
+	e.run("cancel", e.svc.CancelOverdue)
+	if e.sub(e.a, "1").Subscription.Status != billing.StatusPastDue {
+		t.Fatal("canceled before the grace ended")
+	}
+	e.clk.Set(at(4, 14))
+	e.run("cancel", e.svc.CancelOverdue)
+	v := e.sub(e.a, "1")
+	if v.Subscription.Status != billing.StatusCanceled || e.count("subscription.canceled") != 1 {
+		t.Fatalf("after 14/04: %s %v", v.Subscription.Status, e.keys())
+	}
+	// The open invoice stays payable: "pagou atrasado" reactivates (spec).
+	ch, _ := e.bank.GetCharge(ctx, v.Invoices[0].BankChargeID)
+	if ch.Status != bank.ChargePending || v.Invoices[0].Status != billing.InvoiceOpen {
+		t.Fatalf("invoice %s, charge %s", v.Invoices[0].Status, ch.Status)
+	}
+}
+
+func TestRemindersOncePerDay(t *testing.T) {
+	e := newEnv(t, 0)
+	if _, err := e.svc.StartTrial(ctx, e.a, app.StartTrialInput{Customer: customer("1", "111"), Plan: "plus"}); err != nil {
+		t.Fatal(err)
+	}
+	e.migrate(e.b, "1", date(3, 15))
+	e.clk.Set(at(3, 12)) // trial ends 15/03: 3 days; B's invoice due 15/03: 3 days
+	e.run("generate", e.svc.GenerateDueInvoices)
+	e.run("reminders", e.svc.SendReminders)
+	e.run("reminders again", e.svc.SendReminders)
+	if e.count("subscription.trial_ending") != 1 || e.count("invoice.due_soon") != 1 {
+		t.Fatalf("outbox = %v", e.keys())
+	}
+	e.clk.Set(at(3, 13))
+	e.run("reminders 13/03", e.svc.SendReminders)
+	if e.count("subscription.trial_ending") != 1 {
+		t.Fatal("2 days left is not a reminder day")
+	}
+	e.clk.Set(at(3, 14))
+	e.run("reminders 14/03", e.svc.SendReminders)
+	if e.count("subscription.trial_ending") != 2 {
+		t.Fatalf("outbox = %v", e.keys())
+	}
+}
+
+func TestExpireTrialsPublishes(t *testing.T) {
+	e := newEnv(t, 0)
+	_, _ = e.svc.StartTrial(ctx, e.a, app.StartTrialInput{Customer: customer("1", "111"), Plan: "plus"})
+	e.clk.Set(at(3, 14))
+	e.run("expire", e.svc.ExpireTrials)
+	if e.count("subscription.trial_expired") != 0 {
+		t.Fatal("expired early")
+	}
+	e.clk.Set(at(3, 15))
+	e.run("expire", e.svc.ExpireTrials)
+	if e.sub(e.a, "1").Subscription.Status != billing.StatusTrialExpired || e.count("subscription.trial_expired") != 1 {
+		t.Fatalf("outbox = %v", e.keys())
+	}
+}
+
+func TestRequestCancelEndsAtPeriodEnd(t *testing.T) {
+	e := newEnv(t, 0)
+	e.migrate(e.a, "1", date(4, 10))
+	if err := e.svc.RequestCancel(ctx, e.a, "1"); err != nil {
+		t.Fatal(err)
+	}
+	e.clk.Set(at(4, 5))
+	e.run("generate", e.svc.GenerateDueInvoices)
+	if len(e.sub(e.a, "1").Invoices) != 0 {
+		t.Fatal("invoice generated for a subscription that asked to cancel")
+	}
+	e.clk.Set(at(4, 10))
+	e.run("end", e.svc.EndCanceledPeriods)
+	if e.sub(e.a, "1").Subscription.Status != billing.StatusCanceled || e.count("subscription.cancel_requested") != 1 || e.count("subscription.canceled") != 1 {
+		t.Fatalf("outbox = %v", e.keys())
+	}
+}
+
+func TestSetCustomPricePublishesPlanChanged(t *testing.T) {
+	e := newEnv(t, 0)
+	e.migrate(e.a, "1", date(4, 10))
+	auth, err := e.svc.SetCustomPrice(ctx, e.a, "1", 4500, billing.PeriodMonthly)
+	if err != nil || auth != nil {
+		t.Fatalf("SetCustomPrice = %+v, %v", auth, err)
+	}
+	s := e.sub(e.a, "1").Subscription
+	if s.PriceCents != 4500 || !s.CustomPrice || e.count("subscription.plan_changed") != 1 {
+		t.Fatalf("sub = %+v, outbox = %v", s, e.keys())
+	}
+}
+
+func TestReconcilePublishesVerify(t *testing.T) {
+	e := newEnv(t, 0)
+	subscribe(t, e, e.b, "1")
+	e.run("reconcile", e.svc.Reconcile)
+	if e.count("charge.verify") != 1 {
+		t.Fatalf("outbox = %v", e.keys())
+	}
+}
+
+func TestUseCasesNeverTouchOtherApp(t *testing.T) {
+	e := newEnv(t, 0)
+	e.migrate(e.a, "1", date(4, 10))
+	if _, err := e.svc.GetSubscription(ctx, e.b, "1"); !errors.Is(err, app.ErrNotFound) {
+		t.Fatalf("B GetSubscription err = %v", err)
+	}
+	if err := e.svc.RequestCancel(ctx, e.b, "1"); !errors.Is(err, app.ErrNotFound) {
+		t.Fatalf("B RequestCancel err = %v", err)
+	}
+	if _, err := e.svc.SetCustomPrice(ctx, e.b, "1", 1, billing.PeriodMonthly); !errors.Is(err, app.ErrNotFound) {
+		t.Fatalf("B SetCustomPrice err = %v", err)
+	}
+	if e.sub(e.a, "1").Subscription.CancelAtPeriodEnd {
+		t.Fatal("B changed A's customer")
+	}
+}

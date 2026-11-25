@@ -62,7 +62,7 @@ func (r *Relay) PublishBatch(ctx context.Context) (int, error) {
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
 
 	rows, err := tx.Query(ctx, `SELECT id, routing_key, payload FROM outbox WHERE published_at IS NULL
-		ORDER BY created_at LIMIT $1 FOR UPDATE SKIP LOCKED`, batch)
+		ORDER BY seq LIMIT $1 FOR UPDATE SKIP LOCKED`, batch)
 	if err != nil {
 		return 0, fmt.Errorf("relay: ler: %w", err)
 	}

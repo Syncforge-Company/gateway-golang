@@ -65,3 +65,13 @@ Notas de estudo: uma seção por tarefa do plano, com a decisão tomada e o porq
 - **Avisos fora da trava:** o simulado solta o mutex antes de chamar `notify`, porque quem recebe o aviso pode consultar o banco de volta (evita deadlock).
 - **Idempotência do lado do banco:** a recorrência nasce com o nosso id; pedir de novo com o mesmo id devolve a mesma. Agendar a mesma fatura duas vezes devolve a mesma cobrança.
 - **Tempo como dependência:** `clock.Manual` deixa um teste andar 7 dias em uma linha (`Advance`), sem `time.Sleep`.
+
+## Task 9: casos de uso
+
+- **Um caso de uso, uma transação:** trava a assinatura (`FOR UPDATE`), chama o domínio, grava e põe o evento no outbox. Ou tudo acontece, ou nada.
+- **A aplicação da chamada entra em todo caso de uso:** quem chama já foi autenticado, e toda busca de cliente leva o id dela. Pedir o cliente de outra aplicação dá `ErrNotFound`, igual a um cliente que não existe.
+- **Interfaces mínimas onde são usadas:** `app.Repo` e `app.Apps` listam só os métodos que os casos de uso chamam. `store.Store` e `apps.Registry` as satisfazem sem saber.
+- **O webhook não é confiável, o banco é:** `VerifyCharge` consulta a cobrança na API do banco antes de dar baixa, e uma segunda verificação da mesma cobrança não muda nada (`MarkPaid` idempotente).
+- **Rotinas por aplicação e por item:** cada rotina percorre as aplicações com a política de cada uma, e cada assinatura roda na própria transação; a falha de uma não para as outras (`errors.Join`).
+- **Pagou atrasado, volta:** a assinatura cancelada por falta de pagamento deixa a fatura aberta. Se o cliente paga depois, ela é reativada, com o novo ciclo começando no dia do pagamento.
+- **Ordem no outbox:** `created_at` é o mesmo para toda a transação (`now()`), então a ordem de publicação vem de uma coluna `seq` (identity).

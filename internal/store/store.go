@@ -199,13 +199,14 @@ func (Store) MarkReminderSent(ctx context.Context, tx pgx.Tx, subID, kind string
 // --- invoices ---
 
 const invColumns = `id, application_id, subscription_id, plan, period, amount_cents, method, due_date,
-	period_start, period_end, status, bank_charge_id, paid_at, retries, failed_at`
+	period_start, period_end, status, bank_charge_id, pix_copy_paste, boleto_line, boleto_url, paid_at, retries, failed_at`
 
 func scanInvoice(row pgx.Row) (billing.Invoice, error) {
 	var i billing.Invoice
 	var charge *string
 	err := row.Scan(&i.ID, &i.ApplicationID, &i.SubscriptionID, &i.Plan, &i.Period, &i.AmountCents, &i.Method,
-		&i.DueDate, &i.PeriodStart, &i.PeriodEnd, &i.Status, &charge, &i.PaidAt, &i.Retries, &i.FailedAt)
+		&i.DueDate, &i.PeriodStart, &i.PeriodEnd, &i.Status, &charge, &i.PixCopyPaste, &i.BoletoLine, &i.BoletoURL,
+		&i.PaidAt, &i.Retries, &i.FailedAt)
 	i.BankChargeID = fromNullString(charge)
 	return i, notFound(err)
 }
@@ -230,11 +231,11 @@ func collectInvoices(rows pgx.Rows, err error) ([]billing.Invoice, error) {
 func (Store) InsertInvoice(ctx context.Context, tx pgx.Tx, inv *billing.Invoice) error {
 	err := tx.QueryRow(ctx, `
 		INSERT INTO invoices (application_id, subscription_id, plan, period, amount_cents, method, due_date,
-			period_start, period_end, status, bank_charge_id, paid_at, retries, failed_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+			period_start, period_end, status, bank_charge_id, pix_copy_paste, boleto_line, boleto_url, paid_at, retries, failed_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
 		inv.ApplicationID, inv.SubscriptionID, inv.Plan, inv.Period, inv.AmountCents, inv.Method, inv.DueDate,
-		inv.PeriodStart, inv.PeriodEnd, inv.Status, emptyNull(inv.BankChargeID), inv.PaidAt, inv.Retries,
-		inv.FailedAt).Scan(&inv.ID)
+		inv.PeriodStart, inv.PeriodEnd, inv.Status, emptyNull(inv.BankChargeID), inv.PixCopyPaste, inv.BoletoLine,
+		inv.BoletoURL, inv.PaidAt, inv.Retries, inv.FailedAt).Scan(&inv.ID)
 	if err != nil {
 		return fmt.Errorf("store: inserir fatura: %w", err)
 	}
@@ -243,8 +244,10 @@ func (Store) InsertInvoice(ctx context.Context, tx pgx.Tx, inv *billing.Invoice)
 
 // UpdateInvoice saves the invoice.
 func (Store) UpdateInvoice(ctx context.Context, tx pgx.Tx, inv billing.Invoice) error {
-	_, err := tx.Exec(ctx, `UPDATE invoices SET status=$2, bank_charge_id=$3, paid_at=$4, retries=$5, failed_at=$6,
-		updated_at=now() WHERE id = $1`, inv.ID, inv.Status, emptyNull(inv.BankChargeID), inv.PaidAt, inv.Retries, inv.FailedAt)
+	_, err := tx.Exec(ctx, `UPDATE invoices SET status=$2, bank_charge_id=$3, pix_copy_paste=$4, boleto_line=$5,
+		boleto_url=$6, paid_at=$7, retries=$8, failed_at=$9, updated_at=now() WHERE id = $1`,
+		inv.ID, inv.Status, emptyNull(inv.BankChargeID), inv.PixCopyPaste, inv.BoletoLine, inv.BoletoURL,
+		inv.PaidAt, inv.Retries, inv.FailedAt)
 	if err != nil {
 		return fmt.Errorf("store: atualizar fatura: %w", err)
 	}

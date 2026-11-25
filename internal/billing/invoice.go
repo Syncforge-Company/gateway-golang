@@ -48,6 +48,9 @@ type Invoice struct {
 	PeriodEnd      time.Time
 	Status         InvoiceStatus
 	BankChargeID   string
+	PixCopyPaste   string // what the customer pays with, kept so the application can show it again
+	BoletoLine     string
+	BoletoURL      string
 	PaidAt         *time.Time
 	Retries        int        // Pix Automático: new attempts already requested
 	FailedAt       *time.Time // Pix Automático: the last attempt failed and no retry is running
