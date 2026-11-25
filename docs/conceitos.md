@@ -92,3 +92,12 @@ Notas de estudo: uma seção por tarefa do plano, com a decisão tomada e o porq
 - **O webhook só enfileira:** o corpo do aviso do banco nunca dá baixa. Ele vira `charge.verify` ou `recurrence.verify` no outbox, e o worker confere na API do banco.
 - **Erros sem vazamento:** os erros conhecidos viram códigos (`not_found`, `trial_used`, `invalid_transition`…); o resto vira 500 com "Erro interno." e o detalhe só vai para o log.
 - **Padrões de rota do `net/http`:** `POST /v1/customers/{ref}/trial` já traz o método, e `r.PathValue("ref")` lê o parâmetro, sem biblioteca de roteamento.
+
+## Task 12: worker, eventos para as aplicações e e-mails
+
+- **Um consumidor por responsabilidade:** `gateway.billing` (rotinas), `gateway.charges` (conferências no banco), `gateway.webhooks` (eventos para as aplicações) e `gateway.emails`. Cada fila tem um dono, e o `errgroup` derruba o processo se um deles morrer, para o Docker reiniciar.
+- **4xx é permanente, 5xx tenta de novo:** uma aplicação que responde 422 nunca vai aceitar aquele evento; uma que respondeu 503 pode voltar. 408 e 429 também tentam de novo.
+- **Uma aplicação fora do ar não segura as outras:** o evento dela vai para a fila de espera, e a fila principal segue entregando os eventos das outras.
+- **Eventos assinados com o segredo de cada aplicação:** `X-App`, `X-Event-Id` e `X-Signature`, o mesmo formato das chamadas que a aplicação faz.
+- **Templates embutidos (`embed` + `html/template`):** os e-mails vão dentro do binário, e o `html/template` escapa o que vem dos dados (nome do cliente) contra injeção de HTML.
+- **O banco simulado é um só:** a api guarda o simulado em memória e o expõe por HTTP (`/dev/bank/api`); o worker usa um cliente que implementa a mesma `bank.Provider`. É exatamente como os dois processos vão falar com o Inter.

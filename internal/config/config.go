@@ -19,6 +19,7 @@ type Config struct {
 	HTTPAddr          string
 	BankProvider      string // "simulated" for now; "inter" comes in phase 2
 	BankWebhookSecret string
+	SimBankURL        string   // where the worker and the scheduler reach the api's simulated bank
 	MasterKey         [32]byte // seals the applications' secrets in the database
 	SMTP              SMTPConfig
 	AlertEmail        string
@@ -62,6 +63,7 @@ func Load() (Config, error) {
 		HTTPAddr:          envOr("GATEWAY_HTTP_ADDR", ":8080"),
 		BankProvider:      envOr("GATEWAY_BANK", "simulated"),
 		BankWebhookSecret: os.Getenv("GATEWAY_BANK_WEBHOOK_SECRET"),
+		SimBankURL:        envOr("GATEWAY_SIM_BANK_URL", "http://localhost:8080/dev/bank/api"),
 		AlertEmail:        os.Getenv("GATEWAY_ALERT_EMAIL"),
 		SMTP: SMTPConfig{
 			Host: os.Getenv("GATEWAY_SMTP_HOST"),

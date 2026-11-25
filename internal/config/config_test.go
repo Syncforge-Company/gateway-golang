@@ -44,7 +44,7 @@ func TestLoadDefaults(t *testing.T) {
 	for _, name := range []string{
 		"GATEWAY_ENV", "GATEWAY_HTTP_ADDR", "GATEWAY_BANK", "GATEWAY_TRIAL_DAYS",
 		"GATEWAY_INVOICE_LEAD_DAYS", "GATEWAY_GRACE_DAYS", "GATEWAY_DUE_REMINDER_DAYS",
-		"GATEWAY_TRIAL_REMINDER_DAYS",
+		"GATEWAY_TRIAL_REMINDER_DAYS", "GATEWAY_SIM_BANK_URL",
 	} {
 		t.Setenv(name, "")
 	}
@@ -63,6 +63,9 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if cfg.HTTPAddr != ":8080" {
 		t.Errorf("HTTPAddr = %q, want :8080", cfg.HTTPAddr)
+	}
+	if cfg.SimBankURL != "http://localhost:8080/dev/bank/api" {
+		t.Errorf("SimBankURL = %q", cfg.SimBankURL)
 	}
 	if cfg.BankProvider != "simulated" {
 		t.Errorf("BankProvider = %q, want simulated", cfg.BankProvider)

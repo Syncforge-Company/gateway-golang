@@ -148,6 +148,14 @@ func (Store) UpdateSubscription(ctx context.Context, tx pgx.Tx, s billing.Subscr
 	return nil
 }
 
+// CustomerFor reads the customer's contact (for the e-mails), only in this application.
+func (Store) CustomerFor(ctx context.Context, tx pgx.Tx, appID, customerRef string) (billing.Customer, error) {
+	var c billing.Customer
+	err := tx.QueryRow(ctx, `SELECT customer_ref, customer_name, document, email FROM subscriptions
+		WHERE application_id = $1 AND customer_ref = $2`, appID, customerRef).Scan(&c.Ref, &c.Name, &c.Document, &c.Email)
+	return c, notFound(err)
+}
+
 // ClaimTrialDocument records the document's trial; a second one is ErrTrialUsed.
 func (Store) ClaimTrialDocument(ctx context.Context, tx pgx.Tx, appID, document, customerRef string) error {
 	_, err := tx.Exec(ctx, `INSERT INTO trial_documents (application_id, document, customer_ref) VALUES ($1,$2,$3)`,

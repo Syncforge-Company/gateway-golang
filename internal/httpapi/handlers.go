@@ -13,6 +13,7 @@ import (
 
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank"
+	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
 	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/outbox"
 	"github.com/Syncforge-Company/gateway-golang/internal/platform/postgres"
@@ -324,6 +325,8 @@ func (s *Server) enqueueVerify(r *http.Request, kind, id string) error {
 // devRoutes play the customer and the bank with the simulated bank. The simulated
 // bank's notices reach the same queue a real webhook would.
 func (s *Server) devRoutes(mux *http.ServeMux) {
+	// The simulated bank itself, for the worker and the scheduler (other processes).
+	mux.Handle("/dev/bank/api/", http.StripPrefix("/dev/bank/api", simulated.Handler(s.Sim)))
 	mux.HandleFunc("POST /dev/bank/charges/{id}/{action}", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		var err error
