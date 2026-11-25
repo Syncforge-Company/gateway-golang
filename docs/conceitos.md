@@ -8,3 +8,10 @@ Notas de estudo: uma seção por tarefa do plano, com a decisão tomada e o porq
 - **Configuração 12-factor:** tudo vem de variáveis de ambiente, lidas uma vez em `config.Load()`. Faltou uma obrigatória ou veio um valor quebrado, o programa para na partida com uma mensagem que diz qual variável, sem mostrar segredo.
 - **`errors.Join`:** a validação junta todos os erros de uma vez, para quem configura ver tudo o que falta numa rodada só.
 - **`Makefile` como porta única:** `make up`, `make itest`, `make run-api`, `make ctl` escondem os comandos longos do Docker e do Go.
+
+## Task 2: dinheiro, plano, período e datas
+
+- **Tipos nomeados:** `Cents`, `PlanCode` e `Period` são `int64`/`string` por baixo, mas o compilador não deixa passar um `int` qualquer onde se espera `Cents`. Dinheiro nunca é `float`: `0.1 + 0.2` não dá `0.3`.
+- **O plano é um dado:** o gateway só valida o formato do código (`^[a-z0-9][a-z0-9_-]{0,39}$`); quem sabe quais planos existem é a aplicação.
+- **Dia âncora:** a data de vencimento guarda o dia original (31) e cai no último dia dos meses menores, voltando ao 31 quando o mês tem.
+- **`time/tzdata`:** embute o banco de fusos no binário, porque a imagem distroless não tem `/usr/share/zoneinfo`.
