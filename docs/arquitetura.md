@@ -24,6 +24,8 @@ Uma imagem, seis programas:
 | `gatewayctl` | Linha de comando da SyncForge para cadastrar e gerir as aplicações. |
 | `devapp` | Faz o papel de uma aplicação em desenvolvimento: confere o HMAC e registra os eventos. |
 
+O código segue a arquitetura hexagonal (portas e adaptadores): o domínio e os casos de uso não importam HTTP nem o banco de pagamento, e cada programa monta as peças no seu `main`. Passo a passo com um caso de uso inteiro em [`hexagonal.md`](hexagonal.md).
+
 ## Aplicações e isolamento
 
 - Cada aplicação é um inquilino: `slug`, segredo (cifrado com AES-256-GCM pela chave mestra), endereço dos eventos, marca dos e-mails e política.
