@@ -101,3 +101,9 @@ Notas de estudo: uma seção por tarefa do plano, com a decisão tomada e o porq
 - **Eventos assinados com o segredo de cada aplicação:** `X-App`, `X-Event-Id` e `X-Signature`, o mesmo formato das chamadas que a aplicação faz.
 - **Templates embutidos (`embed` + `html/template`):** os e-mails vão dentro do binário, e o `html/template` escapa o que vem dos dados (nome do cliente) contra injeção de HTML.
 - **O banco simulado é um só:** a api guarda o simulado em memória e o expõe por HTTP (`/dev/bank/api`); o worker usa um cliente que implementa a mesma `bank.Provider`. É exatamente como os dois processos vão falar com o Inter.
+
+## Task 13: scheduler com trava distribuída
+
+- **Rotinas sem cron do sistema:** um processo que acorda a cada minuto e vê quais rotinas venceram (`scheduler_runs` guarda a última vez de cada uma).
+- **`pg_try_advisory_xact_lock`:** uma trava do Postgres por rotina, só durante a transação. Dois schedulers ligados: um pega a trava, o outro pula, e ninguém espera.
+- **O scheduler só publica comandos** (`job.<nome>` no outbox). Quem trabalha é o worker. Se o worker estiver parado, o comando espera na fila; se o RabbitMQ estiver parado, espera no outbox.
