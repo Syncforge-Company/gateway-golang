@@ -57,3 +57,11 @@ Notas de estudo: uma seção por tarefa do plano, com a decisão tomada e o porq
 - **A chave original viaja num cabeçalho** (`x-routing-key`), porque a fila de espera devolve a mensagem com o nome da fila.
 - **Erro permanente** (`ErrPermanent`) ou tentativas esgotadas: vai para a DLQ com `x-error`, e o `Alert` avisa a equipe.
 - **Encerramento gracioso:** ao receber o sinal, o consumidor para de pedir mensagens e termina a que está em andamento (`context.WithoutCancel`).
+
+## Task 8: o banco como porta, o banco simulado e o relógio
+
+- **Portas e adaptadores:** os casos de uso só conhecem a interface `bank.Provider`. O banco simulado e, depois, o Inter são adaptadores que a implementam; trocar um pelo outro não muda nada na aplicação.
+- **O simulado é um adaptador de verdade:** guarda o estado em memória, recusa o que o banco recusaria (cobrança fora da janela de 2 a 10 dias, tentativa no mesmo dia da falha, quarta tentativa, depois dos 7 dias) e manda os mesmos avisos que um webhook mandaria. Os testes provam as regras do gateway contra ele.
+- **Avisos fora da trava:** o simulado solta o mutex antes de chamar `notify`, porque quem recebe o aviso pode consultar o banco de volta (evita deadlock).
+- **Idempotência do lado do banco:** a recorrência nasce com o nosso id; pedir de novo com o mesmo id devolve a mesma. Agendar a mesma fatura duas vezes devolve a mesma cobrança.
+- **Tempo como dependência:** `clock.Manual` deixa um teste andar 7 dias em uma linha (`Advance`), sem `time.Sleep`.
