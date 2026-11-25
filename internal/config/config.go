@@ -137,3 +137,18 @@ func parseIntList(s string) ([]int, error) {
 	}
 	return out, nil
 }
+
+// CheckBank says whether the configured bank can run in this environment. The
+// simulated bank lets anyone mark a charge as paid through /dev/bank, so it only runs
+// with GATEWAY_ENV=dev; the Inter adapter comes in phase 2.
+func CheckBank(cfg Config) error {
+	switch cfg.BankProvider {
+	case "simulated":
+		if cfg.Env != "dev" {
+			return errors.New("o banco simulado só roda com GATEWAY_ENV=dev (as rotas /dev/bank marcam cobranças como pagas)")
+		}
+		return nil
+	default:
+		return fmt.Errorf("GATEWAY_BANK=%q não existe nesta fase (use simulated)", cfg.BankProvider)
+	}
+}

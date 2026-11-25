@@ -111,8 +111,10 @@ func (s *Service) SubscribeAutomatic(ctx context.Context, a apps.Application, in
 			auth, err = s.pendingAuthorization(ctx, tx, live)
 			return err
 		}
-		if sub.Status == billing.StatusActive {
-			return billing.ErrInvalidTransition // an active subscription changes its method instead
+		// An active subscription changes its method instead; a past-due one pays the open
+		// invoice (a second invoice would be paid without renewing anything).
+		if sub.Status == billing.StatusActive || sub.Status == billing.StatusPastDue {
+			return billing.ErrInvalidTransition
 		}
 		auth, err = s.newRecurrence(ctx, tx, a, sub, in.Plan, in.Period, in.Price, billing.PlanAutopay(sub, in.Period, s.now()))
 		return err

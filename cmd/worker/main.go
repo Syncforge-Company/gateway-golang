@@ -61,8 +61,8 @@ func main() {
 	}
 	_ = ch.Close()
 
-	if cfg.BankProvider != "simulated" {
-		fail("banco não suportado nesta fase", nil)
+	if err := config.CheckBank(cfg); err != nil {
+		fail("banco", err)
 	}
 	bank := &simulated.Client{BaseURL: cfg.SimBankURL}
 

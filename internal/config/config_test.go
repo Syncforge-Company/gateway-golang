@@ -71,3 +71,15 @@ func TestLoadDefaults(t *testing.T) {
 		t.Errorf("BankProvider = %q, want simulated", cfg.BankProvider)
 	}
 }
+
+func TestSimulatedBankOnlyInDev(t *testing.T) {
+	if err := CheckBank(Config{Env: "prod", BankProvider: "simulated"}); err == nil || !strings.Contains(err.Error(), "GATEWAY_ENV=dev") {
+		t.Fatalf("prod + simulated: %v", err)
+	}
+	if err := CheckBank(Config{Env: "dev", BankProvider: "simulated"}); err != nil {
+		t.Fatalf("dev + simulated: %v", err)
+	}
+	if err := CheckBank(Config{Env: "dev", BankProvider: "inter"}); err == nil {
+		t.Fatal("inter is not available in this phase")
+	}
+}

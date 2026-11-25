@@ -61,8 +61,8 @@ func main() {
 		os.Exit(1)
 	}
 
-	if cfg.BankProvider != "simulated" {
-		logger.Error("banco não suportado nesta fase", "bank", cfg.BankProvider)
+	if err := config.CheckBank(cfg); err != nil {
+		logger.Error("banco", "err", err)
 		os.Exit(1)
 	}
 	// The simulated bank's notices go to the same queue a real webhook would reach.

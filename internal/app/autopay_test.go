@@ -395,3 +395,21 @@ func TestRequestCancelCancelsRecurrence(t *testing.T) {
 		t.Fatalf("autopay = %+v", v.Autopay)
 	}
 }
+
+// A past-due customer pays the open invoice; asking for Pix Automático there would
+// create a second invoice whose payment does not renew the subscription.
+func TestSubscribeAutomaticWhenPastDueFails(t *testing.T) {
+	e := newEnv(t, 0)
+	e.migrate(e.a, "1", date(4, 10))
+	e.clk.Set(at(4, 5))
+	e.run("generate", e.svc.GenerateDueInvoices)
+	e.clk.Set(at(4, 11))
+	e.run("overdue", e.svc.MarkOverdue)
+	_, err := e.svc.SubscribeAutomatic(ctx, e.a, app.SubscribeInput{Customer: customer("1", "doc-1"), Plan: "plus", Period: billing.PeriodMonthly, Price: 6000})
+	if !errors.Is(err, billing.ErrInvalidTransition) {
+		t.Fatalf("err = %v", err)
+	}
+	if n := len(e.sub(e.a, "1").Invoices); n != 1 {
+		t.Fatalf("invoices = %d", n)
+	}
+}
