@@ -1,7 +1,10 @@
 package entities
 
 import (
+	"errors"
 	"fmt"
+	"net/mail"
+	"strings"
 	"time"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
@@ -42,6 +45,22 @@ type Customer struct {
 	Name     string
 	Document string
 	Email    string
+}
+
+// NewCustomer confere os dados do cliente que a aplicação manda. O e-mail vai para os
+// cabeçalhos do e-mail: só um endereço simples, sem nada em volta (sem quebra de linha,
+// nome de exibição ou lista).
+func NewCustomer(ref, name, document, email string) (Customer, error) {
+	if strings.TrimSpace(ref) == "" {
+		return Customer{}, errors.New("customer precisa de ref")
+	}
+	if strings.TrimSpace(name) == "" || strings.TrimSpace(document) == "" {
+		return Customer{}, errors.New("customer precisa de name, document e email")
+	}
+	if addr, err := mail.ParseAddress(email); err != nil || addr.Address != email || addr.Name != "" {
+		return Customer{}, errors.New("customer.email precisa ser um endereço de e-mail simples")
+	}
+	return Customer{Ref: ref, Name: name, Document: document, Email: email}, nil
 }
 
 // Subscription é a assinatura de um cliente numa aplicação. Todo método que muda algo

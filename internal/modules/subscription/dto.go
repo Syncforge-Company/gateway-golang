@@ -1,8 +1,6 @@
 package subscription
 
 import (
-	"net/mail"
-	"strings"
 	"time"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/entities"
@@ -21,15 +19,8 @@ type customerIn struct {
 }
 
 func (c customerIn) customer(ref string) (entities.Customer, error) {
-	if strings.TrimSpace(c.Name) == "" || strings.TrimSpace(c.Document) == "" {
-		return entities.Customer{}, server.BadRequest("customer precisa de name, document e email")
-	}
-	// O e-mail vai para os cabeçalhos do e-mail: só um endereço simples, sem nada em volta
-	// (sem quebra de linha, nome de exibição ou lista).
-	if addr, err := mail.ParseAddress(c.Email); err != nil || addr.Address != c.Email || addr.Name != "" {
-		return entities.Customer{}, server.BadRequest("customer.email precisa ser um endereço de e-mail simples")
-	}
-	return entities.Customer{Ref: ref, Name: c.Name, Document: c.Document, Email: c.Email}, nil
+	cust, err := entities.NewCustomer(ref, c.Name, c.Document, c.Email)
+	return cust, server.WrapBad(err)
 }
 
 func planPeriod(plan, period string) (utils.PlanCode, utils.Period, error) {
