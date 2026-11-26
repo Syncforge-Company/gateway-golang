@@ -12,7 +12,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/config"
 	"github.com/Syncforge-Company/gateway-golang/internal/database"
 	"github.com/Syncforge-Company/gateway-golang/internal/logging"
-	"github.com/Syncforge-Company/gateway-golang/internal/scheduler"
+	"github.com/Syncforge-Company/gateway-golang/internal/modules/jobs"
 )
 
 func main() {
@@ -32,8 +32,8 @@ func main() {
 	}
 	defer pool.Close()
 
-	s := &scheduler.Scheduler{Pool: pool, Clock: clock.Real{}, Jobs: scheduler.Jobs, Logger: logger}
-	logger.Info("scheduler rodando", "jobs", len(scheduler.Jobs))
+	s := &jobs.Scheduler{Pool: pool, Clock: clock.Real{}, Jobs: jobs.Jobs, Logger: logger}
+	logger.Info("scheduler rodando", "jobs", len(jobs.Jobs))
 	_ = s.Run(ctx)
 	logger.Info("scheduler encerrado")
 }

@@ -7,10 +7,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/apps"
-	"github.com/Syncforge-Company/gateway-golang/internal/cli"
 	"github.com/Syncforge-Company/gateway-golang/internal/config"
 	"github.com/Syncforge-Company/gateway-golang/internal/database"
+	"github.com/Syncforge-Company/gateway-golang/internal/modules/application"
 )
 
 func main() {
@@ -29,8 +28,8 @@ func main() {
 		fmt.Fprintf(os.Stderr, "%v\n", err)
 		os.Exit(1)
 	}
-	reg := &apps.Registry{Pool: pool, Key: cfg.MasterKey, Env: cfg.Env}
-	code := cli.Run(ctx, os.Args[1:], os.Stdout, os.Stderr, reg)
+	apps := application.New(pool, cfg.MasterKey, cfg.Env)
+	code := application.RunCLI(ctx, os.Args[1:], os.Stdout, os.Stderr, apps)
 	pool.Close()
 	os.Exit(code)
 }

@@ -16,16 +16,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
-	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/config"
 	"github.com/Syncforge-Company/gateway-golang/internal/database"
 	"github.com/Syncforge-Company/gateway-golang/internal/entities"
-	"github.com/Syncforge-Company/gateway-golang/internal/httpapi"
 	"github.com/Syncforge-Company/gateway-golang/internal/logging"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/outbox"
-	"github.com/Syncforge-Company/gateway-golang/internal/store"
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
@@ -81,14 +78,13 @@ func main() {
 		}
 	})
 
-	reg := &apps.Registry{Pool: pool, Key: cfg.MasterKey, Env: cfg.Env}
-	svc := &app.Service{Pool: pool, Repo: store.Store{}, Apps: reg, Bank: sim, Clock: clock.Real{}, Defaults: defaults}
-	api := &httpapi.Server{Registry: reg, Service: svc, Pool: pool, Sim: sim, WebhookSecret: cfg.BankWebhookSecret,
-		Clock: clock.Real{}, Logger: logger}
+	gw := app.New(app.Deps{Pool: pool, Bank: sim, Clock: clock.Real{}, Defaults: defaults,
+		MasterKey: cfg.MasterKey, Env: cfg.Env, Logger: logger})
+	handler := gw.Handler(app.HTTPOptions{WebhookSecret: cfg.BankWebhookSecret, Sim: sim})
 
 	server := &http.Server{
 		Addr:         cfg.HTTPAddr,
-		Handler:      api.Handler(),
+		Handler:      handler,
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 15 * time.Second,
 		IdleTimeout:  60 * time.Second,

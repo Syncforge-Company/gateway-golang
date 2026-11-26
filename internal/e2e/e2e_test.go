@@ -21,7 +21,6 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
-	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/crypto/hmacsig"
@@ -29,12 +28,13 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/outbox"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
-	"github.com/Syncforge-Company/gateway-golang/internal/notify"
-	"github.com/Syncforge-Company/gateway-golang/internal/store"
+	"github.com/Syncforge-Company/gateway-golang/internal/modules/autopay"
+	"github.com/Syncforge-Company/gateway-golang/internal/modules/delivery"
+	"github.com/Syncforge-Company/gateway-golang/internal/modules/event"
+	"github.com/Syncforge-Company/gateway-golang/internal/modules/notification"
+	"github.com/Syncforge-Company/gateway-golang/internal/modules/subscription"
 	"github.com/Syncforge-Company/gateway-golang/internal/testdb"
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
-	"github.com/Syncforge-Company/gateway-golang/internal/webhooks"
-	"github.com/Syncforge-Company/gateway-golang/internal/worker"
 )
 
 var ctx = context.Background()
@@ -43,7 +43,7 @@ var ctx = context.Background()
 type receiver struct {
 	mu     sync.Mutex
 	secret []byte
-	events []app.Event
+	events []event.Event
 	bad    int
 	srv    *httptest.Server
 }
@@ -59,7 +59,7 @@ func newReceiver(t *testing.T) *receiver {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		var ev app.Event
+		var ev event.Event
 		_ = json.Unmarshal(body, &ev)
 		r.events = append(r.events, ev)
 		w.WriteHeader(http.StatusNoContent)
@@ -91,10 +91,10 @@ func (r *receiver) has(types ...string) bool {
 type gateway struct {
 	t      *testing.T
 	pool   *pgxpool.Pool
-	svc    *app.Service
+	gw     *app.App
 	sim    *simulated.Bank
 	clk    *clock.Manual
-	mail   *notify.MemorySender
+	mail   *notification.MemorySender
 	a, b   entities.Application
 	ra, rb *receiver
 }
@@ -133,9 +133,22 @@ func start(t *testing.T, now time.Time) *gateway {
 		_ = c.ExchangeDelete(topo.Exchange, false, false)
 	})
 
-	g := &gateway{t: t, pool: pool, clk: clock.NewManual(now), mail: &notify.MemorySender{}}
+	g := &gateway{t: t, pool: pool, clk: clock.NewManual(now), mail: &notification.MemorySender{}}
 	g.ra, g.rb = newReceiver(t), newReceiver(t)
-	reg := &apps.Registry{Pool: pool, Key: [32]byte{9}, Env: "prod"}
+	// The simulated bank's notices reach the queue the way a real webhook would.
+	g.sim = simulated.New(g.clk, func(n simulated.Notice) {
+		key, field := "charge.verify", "charge_id"
+		if n.Kind == "recurrence" {
+			key, field = "recurrence.verify", "recurrence_id"
+		}
+		_ = database.WithTx(context.Background(), pool, func(tx pgx.Tx) error {
+			_, err := outbox.Add(context.Background(), tx, key, map[string]string{field: n.ID})
+			return err
+		})
+	})
+	g.gw = app.New(app.Deps{Pool: pool, Bank: g.sim, Clock: g.clk, MasterKey: [32]byte{9}, Env: "prod",
+		Defaults: utils.Policy{TrialDays: 14, InvoiceLeadDays: 5, GraceDays: 3, DueReminderDays: 3, TrialReminderDays: []int{3, 1}}})
+	reg := g.gw.Applications
 	mk := func(slug string, r *receiver) entities.Application {
 		a, secret, err := reg.Create(ctx, entities.NewApplication{Slug: slug, Name: "Aplicação " + strings.ToUpper(slug[len(slug)-1:]),
 			EventsURL: strings.Replace(r.srv.URL, "http://", "https://", 1), SenderName: "Equipe " + slug, ReplyTo: "c@" + slug + ".example",
@@ -153,20 +166,6 @@ func start(t *testing.T, now time.Time) *gateway {
 	}
 	g.a, g.b = mk("app-a", g.ra), mk("app-b", g.rb)
 
-	// The simulated bank's notices reach the queue the way a real webhook would.
-	g.sim = simulated.New(g.clk, func(n simulated.Notice) {
-		key, field := "charge.verify", "charge_id"
-		if n.Kind == "recurrence" {
-			key, field = "recurrence.verify", "recurrence_id"
-		}
-		_ = database.WithTx(context.Background(), pool, func(tx pgx.Tx) error {
-			_, err := outbox.Add(context.Background(), tx, key, map[string]string{field: n.ID})
-			return err
-		})
-	})
-	g.svc = &app.Service{Pool: pool, Repo: store.Store{}, Apps: reg, Bank: g.sim, Clock: g.clk,
-		Defaults: utils.Policy{TrialDays: 14, InvoiceLeadDays: 5, GraceDays: 3, DueReminderDays: 3, TrialReminderDays: []int{3, 1}}}
-
 	pub, err := rabbitmq.NewPublisher(conn)
 	if err != nil {
 		t.Fatal(err)
@@ -174,9 +173,9 @@ func start(t *testing.T, now time.Time) *gateway {
 	t.Cleanup(func() { _ = pub.Close() })
 	runCtx, cancel := context.WithCancel(context.Background())
 	relay := &outbox.Relay{Pool: pool, Publisher: pub, Exchange: topo.Exchange, Interval: 50 * time.Millisecond}
-	w := &worker.Worker{Conn: conn, Pool: pool, Service: g.svc, Prefix: prefix,
-		Deliverer: &webhooks.Deliverer{Apps: reg, HTTP: &http.Client{Timeout: 5 * time.Second}, Clock: clock.Real{}},
-		Notifier:  &notify.Notifier{Apps: reg, Customers: store.Store{}, Sender: g.mail}}
+	w := &app.Worker{App: g.gw, Conn: conn, Prefix: prefix,
+		Deliverer: &delivery.Deliverer{Apps: reg, HTTP: &http.Client{Timeout: 5 * time.Second}, Clock: clock.Real{}},
+		Notifier:  &notification.Notifier{Apps: reg, Customers: subscription.Repository{}, Sender: g.mail}}
 	var wg sync.WaitGroup
 	wg.Add(2)
 	go func() { defer wg.Done(); _ = relay.Run(runCtx) }()
@@ -215,11 +214,11 @@ func customer(ref string) entities.Customer {
 func TestTwoAppsNeverCrossEvents(t *testing.T) {
 	g := start(t, time.Now())
 	for _, a := range []entities.Application{g.a, g.b} {
-		if _, err := g.svc.StartTrial(ctx, a, app.StartTrialInput{Customer: customer("1"), Plan: "plus"}); err != nil {
+		if _, err := g.gw.Subscriptions.StartTrial(ctx, a, subscription.StartTrialInput{Customer: customer("1"), Plan: "plus"}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	inv, _, err := g.svc.Subscribe(ctx, g.a, app.SubscribeInput{Customer: customer("1"), Plan: "plus", Period: utils.PeriodMonthly, Price: 6000, Method: entities.MethodPix})
+	inv, _, err := g.gw.Subscriptions.Subscribe(ctx, g.a, subscription.SubscribeInput{Customer: customer("1"), Plan: "plus", Period: utils.PeriodMonthly, Price: 6000, Method: entities.MethodPix})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,8 +242,8 @@ func TestTwoAppsNeverCrossEvents(t *testing.T) {
 			t.Fatalf("A received an event of %s", ev.Application)
 		}
 	}
-	va, _ := g.svc.GetSubscription(ctx, g.a, "1")
-	vb, _ := g.svc.GetSubscription(ctx, g.b, "1")
+	va, _ := g.gw.Subscriptions.GetSubscription(ctx, g.a, "1")
+	vb, _ := g.gw.Subscriptions.GetSubscription(ctx, g.b, "1")
 	if va.Subscription.Status != entities.StatusActive || vb.Subscription.Status != entities.StatusTrialing {
 		t.Fatalf("A %s, B %s", va.Subscription.Status, vb.Subscription.Status)
 	}
@@ -262,11 +261,11 @@ func at(m time.Month, d int) time.Time { return time.Date(2027, m, d, 12, 0, 0, 
 
 func TestAutomaticPixFullCycle(t *testing.T) {
 	g := start(t, at(3, 1))
-	if _, err := g.svc.StartTrial(ctx, g.a, app.StartTrialInput{Customer: customer("1"), Plan: "plus"}); err != nil {
+	if _, err := g.gw.Subscriptions.StartTrial(ctx, g.a, subscription.StartTrialInput{Customer: customer("1"), Plan: "plus"}); err != nil {
 		t.Fatal(err)
 	}
 	g.clk.Set(at(3, 5))
-	auth, err := g.svc.SubscribeAutomatic(ctx, g.a, app.SubscribeInput{Customer: customer("1"), Plan: "plus", Period: utils.PeriodMonthly, Price: 6000})
+	auth, err := g.gw.Autopay.SubscribeAutomatic(ctx, g.a, autopay.SubscribeInput{Customer: customer("1"), Plan: "plus", Period: utils.PeriodMonthly, Price: 6000})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +277,7 @@ func TestAutomaticPixFullCycle(t *testing.T) {
 	g.clk.Set(at(3, 10))
 	g.job("generate_invoices")
 	g.waitFor("automatic invoice", func() bool { return g.ra.has("invoice.created") })
-	v, _ := g.svc.GetSubscription(ctx, g.a, "1")
+	v, _ := g.gw.Subscriptions.GetSubscription(ctx, g.a, "1")
 	inv := v.Invoices[0]
 
 	g.clk.Set(at(3, 15))
@@ -290,7 +289,7 @@ func TestAutomaticPixFullCycle(t *testing.T) {
 	g.clk.Set(at(3, 16))
 	g.job("retry_charges")
 	g.waitFor("retry requested", func() bool {
-		v, _ := g.svc.GetSubscription(ctx, g.a, "1")
+		v, _ := g.gw.Subscriptions.GetSubscription(ctx, g.a, "1")
 		return v.Invoices[0].Retries == 1
 	})
 	if err := g.sim.Pay(inv.BankChargeID, at(3, 16)); err != nil {
@@ -298,7 +297,7 @@ func TestAutomaticPixFullCycle(t *testing.T) {
 	}
 	g.waitFor("renewal", func() bool { return g.ra.has("invoice.paid", "subscription.renewed") })
 
-	v, _ = g.svc.GetSubscription(ctx, g.a, "1")
+	v, _ = g.gw.Subscriptions.GetSubscription(ctx, g.a, "1")
 	end := time.Date(2027, 4, 15, 0, 0, 0, 0, utils.Manaus)
 	if v.Subscription.Status != entities.StatusActive || !v.Subscription.CurrentPeriodEnd.Equal(end) {
 		t.Fatalf("sub = %+v", v.Subscription)

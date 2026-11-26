@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
-	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/config"
@@ -19,11 +18,10 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/logging"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
-	"github.com/Syncforge-Company/gateway-golang/internal/notify"
-	"github.com/Syncforge-Company/gateway-golang/internal/store"
+	"github.com/Syncforge-Company/gateway-golang/internal/modules/delivery"
+	"github.com/Syncforge-Company/gateway-golang/internal/modules/notification"
+	"github.com/Syncforge-Company/gateway-golang/internal/modules/subscription"
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
-	"github.com/Syncforge-Company/gateway-golang/internal/webhooks"
-	"github.com/Syncforge-Company/gateway-golang/internal/worker"
 )
 
 func main() {
@@ -67,19 +65,19 @@ func main() {
 	}
 	bank := &simulated.Client{BaseURL: cfg.SimBankURL}
 
-	reg := &apps.Registry{Pool: pool, Key: cfg.MasterKey, Env: cfg.Env}
-	svc := &app.Service{Pool: pool, Repo: store.Store{}, Apps: reg, Bank: bank, Clock: clock.Real{}, Defaults: defaults}
+	gw := app.New(app.Deps{Pool: pool, Bank: bank, Clock: clock.Real{}, Defaults: defaults,
+		MasterKey: cfg.MasterKey, Env: cfg.Env, Logger: logger})
 
-	var sender notify.Sender = notify.LogSender{Logger: logger}
+	var sender notification.Sender = notification.LogSender{Logger: logger}
 	if cfg.SMTP.Host != "" {
-		sender = notify.SMTPSender{Host: cfg.SMTP.Host, Port: cfg.SMTP.Port, User: cfg.SMTP.User, Pass: cfg.SMTP.Pass, From: cfg.SMTP.From}
+		sender = notification.SMTPSender{Host: cfg.SMTP.Host, Port: cfg.SMTP.Port, User: cfg.SMTP.User, Pass: cfg.SMTP.Pass, From: cfg.SMTP.From}
 	}
 
-	w := &worker.Worker{
-		Conn: conn, Pool: pool, Service: svc, Logger: logger,
-		Deliverer: &webhooks.Deliverer{Apps: reg, HTTP: &http.Client{Timeout: 10 * time.Second}, Clock: clock.Real{}, Logger: logger},
-		Notifier:  &notify.Notifier{Apps: reg, Customers: store.Store{}, Sender: sender},
-		Alert:     notify.AlertFunc(sender, cfg.AlertEmail, "worker", logger),
+	w := &app.Worker{
+		App: gw, Conn: conn,
+		Deliverer: &delivery.Deliverer{Apps: gw.Applications, HTTP: &http.Client{Timeout: 10 * time.Second}, Clock: clock.Real{}, Logger: logger},
+		Notifier:  &notification.Notifier{Apps: gw.Applications, Customers: subscription.Repository{}, Sender: sender},
+		Alert:     notification.AlertFunc(sender, cfg.AlertEmail, "worker", logger),
 	}
 	logger.Info("worker rodando")
 	if err := w.Run(ctx); err != nil && ctx.Err() == nil {
