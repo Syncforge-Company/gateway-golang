@@ -13,15 +13,16 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/crypto/hmacsig"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 )
 
-type fakeApps map[string]apps.Application
+type fakeApps map[string]entities.Application
 
-func (f fakeApps) ByID(_ context.Context, id string) (apps.Application, error) {
+func (f fakeApps) ByID(_ context.Context, id string) (entities.Application, error) {
 	a, ok := f[id]
 	if !ok {
-		return apps.Application{}, apps.ErrNotFound
+		return entities.Application{}, apps.ErrNotFound
 	}
 	return a, nil
 }

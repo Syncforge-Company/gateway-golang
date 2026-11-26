@@ -1,6 +1,7 @@
-// Package apps is the registry of the SyncForge applications the gateway serves: each
-// one is a tenant with its own secret, events address, e-mail brand and policy.
-package apps
+// Package entities holds the gateway's entities and their rules: the application
+// (tenant), the subscription, the invoice and the Pix Automático recurrence. No
+// database, no HTTP, no global clock: "now" is always a parameter.
+package entities
 
 import (
 	"errors"
@@ -9,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 // PolicyOverrides holds only the values an application changed from the gateway's
@@ -37,7 +38,7 @@ type Application struct {
 }
 
 // Policy is the application's effective policy: the defaults with its overrides.
-func (a Application) Policy(defaults billing.Policy) billing.Policy {
+func (a Application) Policy(defaults utils.Policy) utils.Policy {
 	p := defaults
 	o := a.Overrides
 	if o.TrialDays != nil {
@@ -141,16 +142,16 @@ func checkOverrides(o PolicyOverrides) error {
 // checkLead keeps the invoice lead inside the Pix Automático window: the automatic
 // charge goes to the bank on the same day the invoice is created.
 func checkLead(days int) error {
-	if days < billing.AutoLeadMinDays || days > billing.AutoLeadMaxDays {
+	if days < utils.AutoLeadMinDays || days > utils.AutoLeadMaxDays {
 		return fmt.Errorf("antecedência da fatura deve ficar entre %d e %d dias (regra do Pix Automático), veio %d",
-			billing.AutoLeadMinDays, billing.AutoLeadMaxDays, days)
+			utils.AutoLeadMinDays, utils.AutoLeadMaxDays, days)
 	}
 	return nil
 }
 
 // ValidatePolicy checks an effective policy (the programs call it at startup with
 // the gateway's defaults).
-func ValidatePolicy(p billing.Policy) error {
+func ValidatePolicy(p utils.Policy) error {
 	var errs []error
 	if p.TrialDays < 0 || p.GraceDays < 0 || p.DueReminderDays < 0 {
 		errs = append(errs, errors.New("política: dias não podem ser negativos"))

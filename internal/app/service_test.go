@@ -13,19 +13,20 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
 	"github.com/Syncforge-Company/gateway-golang/internal/testdb"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 var ctx = context.Background()
 
-var defaults = billing.Policy{TrialDays: 14, InvoiceLeadDays: 5, GraceDays: 3, DueReminderDays: 3, TrialReminderDays: []int{3, 1}}
+var defaults = utils.Policy{TrialDays: 14, InvoiceLeadDays: 5, GraceDays: 3, DueReminderDays: 3, TrialReminderDays: []int{3, 1}}
 
-func at(m time.Month, d int) time.Time { return time.Date(2027, m, d, 12, 0, 0, 0, billing.Manaus) }
+func at(m time.Month, d int) time.Time { return time.Date(2027, m, d, 12, 0, 0, 0, utils.Manaus) }
 
-func date(m time.Month, d int) time.Time { return time.Date(2027, m, d, 0, 0, 0, 0, billing.Manaus) }
+func date(m time.Month, d int) time.Time { return time.Date(2027, m, d, 0, 0, 0, 0, utils.Manaus) }
 
 type env struct {
 	t    *testing.T
@@ -33,7 +34,7 @@ type env struct {
 	svc  *app.Service
 	clk  *clock.Manual
 	bank *simulated.Bank
-	a, b apps.Application
+	a, b entities.Application
 }
 
 func intp(n int) *int { return &n }
@@ -44,8 +45,8 @@ func newEnv(t *testing.T, bLead int) *env {
 	t.Helper()
 	pool := testdb.Fresh(t)
 	reg := &apps.Registry{Pool: pool, Key: [32]byte{3}, Env: "prod"}
-	mk := func(slug string, o apps.PolicyOverrides) apps.Application {
-		a, _, err := reg.Create(ctx, apps.NewApplication{Slug: slug, Name: "App " + slug, EventsURL: "https://" + slug + ".example/e",
+	mk := func(slug string, o entities.PolicyOverrides) entities.Application {
+		a, _, err := reg.Create(ctx, entities.NewApplication{Slug: slug, Name: "App " + slug, EventsURL: "https://" + slug + ".example/e",
 			SenderName: "Equipe " + slug, ReplyTo: "c@" + slug + ".example", PanelURL: "https://" + slug + ".example",
 			InvoiceDescription: "Licença " + slug, Overrides: o})
 		if err != nil {
@@ -55,8 +56,8 @@ func newEnv(t *testing.T, bLead int) *env {
 	}
 	clk := clock.NewManual(at(3, 1))
 	e := &env{t: t, pool: pool, clk: clk, bank: simulated.New(clk, nil)}
-	e.a = mk("app-a", apps.PolicyOverrides{})
-	bo := apps.PolicyOverrides{TrialDays: intp(0)}
+	e.a = mk("app-a", entities.PolicyOverrides{})
+	bo := entities.PolicyOverrides{TrialDays: intp(0)}
 	if bLead != 0 {
 		bo.InvoiceLeadDays = intp(bLead)
 	}
@@ -65,8 +66,8 @@ func newEnv(t *testing.T, bLead int) *env {
 	return e
 }
 
-func customer(ref, doc string) billing.Customer {
-	return billing.Customer{Ref: ref, Name: "Cliente " + ref, Document: doc, Email: ref + "@cliente.example"}
+func customer(ref, doc string) entities.Customer {
+	return entities.Customer{Ref: ref, Name: "Cliente " + ref, Document: doc, Email: ref + "@cliente.example"}
 }
 
 type outboxRow struct {
@@ -112,7 +113,7 @@ func (e *env) count(key string) int {
 	return n
 }
 
-func (e *env) sub(a apps.Application, ref string) app.SubscriptionView {
+func (e *env) sub(a entities.Application, ref string) app.SubscriptionView {
 	e.t.Helper()
 	v, err := e.svc.GetSubscription(ctx, a, ref)
 	if err != nil {
@@ -121,9 +122,9 @@ func (e *env) sub(a apps.Application, ref string) app.SubscriptionView {
 	return v
 }
 
-func (e *env) migrate(a apps.Application, ref string, next time.Time) {
+func (e *env) migrate(a entities.Application, ref string, next time.Time) {
 	e.t.Helper()
-	err := e.svc.Migrate(ctx, a, app.MigrateInput{Customer: customer(ref, "doc-"+a.Slug+ref), Plan: "plus", Period: billing.PeriodMonthly, Price: 6000, NextDueDate: next})
+	err := e.svc.Migrate(ctx, a, app.MigrateInput{Customer: customer(ref, "doc-"+a.Slug+ref), Plan: "plus", Period: utils.PeriodMonthly, Price: 6000, NextDueDate: next})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -153,14 +154,14 @@ func TestStartTrialTwiceSameDocumentFails(t *testing.T) {
 func TestStartTrialAppWithoutTrialFails(t *testing.T) {
 	e := newEnv(t, 0)
 	_, err := e.svc.StartTrial(ctx, e.b, app.StartTrialInput{Customer: customer("1", "111"), Plan: "plus"})
-	if !errors.Is(err, billing.ErrNoTrial) {
+	if !errors.Is(err, utils.ErrNoTrial) {
 		t.Fatalf("err = %v, want ErrNoTrial", err)
 	}
 }
 
-func subscribe(t *testing.T, e *env, a apps.Application, ref string) (billing.Invoice, bank.Charge) {
+func subscribe(t *testing.T, e *env, a entities.Application, ref string) (entities.Invoice, bank.Charge) {
 	t.Helper()
-	inv, ch, err := e.svc.Subscribe(ctx, a, app.SubscribeInput{Customer: customer(ref, "doc-"+ref), Plan: "plus", Period: billing.PeriodMonthly, Price: 6000, Method: billing.MethodPix})
+	inv, ch, err := e.svc.Subscribe(ctx, a, app.SubscribeInput{Customer: customer(ref, "doc-"+ref), Plan: "plus", Period: utils.PeriodMonthly, Price: 6000, Method: entities.MethodPix})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,11 +171,11 @@ func subscribe(t *testing.T, e *env, a apps.Application, ref string) (billing.In
 func TestSubscribeWithoutTrialCreatesSubscription(t *testing.T) {
 	e := newEnv(t, 0)
 	inv, ch := subscribe(t, e, e.b, "1")
-	if inv.Status != billing.InvoiceOpen || inv.AmountCents != 6000 || inv.BankChargeID != ch.ID || ch.PixCopyPaste == "" {
+	if inv.Status != entities.InvoiceOpen || inv.AmountCents != 6000 || inv.BankChargeID != ch.ID || ch.PixCopyPaste == "" {
 		t.Fatalf("invoice = %+v, charge = %+v", inv, ch)
 	}
 	v := e.sub(e.b, "1")
-	if v.Subscription.Status != billing.StatusTrialExpired || len(v.Invoices) != 1 {
+	if v.Subscription.Status != entities.StatusTrialExpired || len(v.Invoices) != 1 {
 		t.Fatalf("view = %+v", v)
 	}
 	rows := e.outbox()
@@ -209,7 +210,7 @@ func TestVerifyChargePaidActivatesAndPublishes(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := e.sub(e.a, "1")
-	if v.Subscription.Status != billing.StatusActive || !v.Subscription.CurrentPeriodEnd.Equal(date(4, 5)) {
+	if v.Subscription.Status != entities.StatusActive || !v.Subscription.CurrentPeriodEnd.Equal(date(4, 5)) {
 		t.Fatalf("sub = %+v", v.Subscription)
 	}
 	rows := e.outbox()
@@ -236,7 +237,7 @@ func TestVerifyChargeIgnoresPending(t *testing.T) {
 	inv, _ := subscribe(t, e, e.b, "1")
 	before := len(e.outbox())
 	e.run("verify", func(c context.Context) error { return e.svc.VerifyCharge(c, inv.BankChargeID) })
-	if len(e.outbox()) != before || e.sub(e.b, "1").Subscription.Status != billing.StatusTrialExpired {
+	if len(e.outbox()) != before || e.sub(e.b, "1").Subscription.Status != entities.StatusTrialExpired {
 		t.Fatal("a pending charge changed something")
 	}
 }
@@ -262,7 +263,7 @@ func TestLatePaymentReactivatesCanceled(t *testing.T) {
 	e.clk.Set(at(4, 14))
 	e.run("cancel", e.svc.CancelOverdue)
 	v := e.sub(e.b, "1")
-	if v.Subscription.Status != billing.StatusCanceled {
+	if v.Subscription.Status != entities.StatusCanceled {
 		t.Fatalf("status = %s", v.Subscription.Status)
 	}
 
@@ -273,7 +274,7 @@ func TestLatePaymentReactivatesCanceled(t *testing.T) {
 	}
 	e.run("verify late", func(c context.Context) error { return e.svc.VerifyCharge(c, renewal.BankChargeID) })
 	v = e.sub(e.b, "1")
-	if v.Subscription.Status != billing.StatusActive || !v.Subscription.CurrentPeriodEnd.Equal(date(5, 16)) {
+	if v.Subscription.Status != entities.StatusActive || !v.Subscription.CurrentPeriodEnd.Equal(date(5, 16)) {
 		t.Fatalf("after late payment: %+v", v.Subscription)
 	}
 	if e.count("subscription.reactivated") != 1 {
@@ -283,13 +284,13 @@ func TestLatePaymentReactivatesCanceled(t *testing.T) {
 
 func TestMigrateCustomYearly(t *testing.T) {
 	e := newEnv(t, 0)
-	err := e.svc.Migrate(ctx, e.a, app.MigrateInput{Customer: customer("dg", "dg-doc"), Plan: "plus", Period: billing.PeriodYearly, Price: 30000, Custom: true, NextDueDate: date(6, 1)})
+	err := e.svc.Migrate(ctx, e.a, app.MigrateInput{Customer: customer("dg", "dg-doc"), Plan: "plus", Period: utils.PeriodYearly, Price: 30000, Custom: true, NextDueDate: date(6, 1)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	v := e.sub(e.a, "dg")
 	s := v.Subscription
-	if s.Status != billing.StatusActive || s.PriceCents != 30000 || !s.CustomPrice || s.PayMethod != billing.PayInvoice || s.Period != billing.PeriodYearly {
+	if s.Status != entities.StatusActive || s.PriceCents != 30000 || !s.CustomPrice || s.PayMethod != entities.PayInvoice || s.Period != utils.PeriodYearly {
 		t.Fatalf("migrated = %+v", s)
 	}
 	e.clk.Set(at(5, 26))
@@ -328,28 +329,28 @@ func TestOverdueThenCancelAfterGrace(t *testing.T) {
 	e.run("generate", e.svc.GenerateDueInvoices)
 	e.clk.Set(at(4, 10))
 	e.run("overdue on the due date", e.svc.MarkOverdue)
-	if e.sub(e.a, "1").Subscription.Status != billing.StatusActive {
+	if e.sub(e.a, "1").Subscription.Status != entities.StatusActive {
 		t.Fatal("past due on the due date itself")
 	}
 	e.clk.Set(at(4, 11))
 	e.run("overdue", e.svc.MarkOverdue)
-	if e.sub(e.a, "1").Subscription.Status != billing.StatusPastDue || e.count("subscription.past_due") != 1 {
+	if e.sub(e.a, "1").Subscription.Status != entities.StatusPastDue || e.count("subscription.past_due") != 1 {
 		t.Fatalf("after 11/04: %v", e.keys())
 	}
 	e.clk.Set(at(4, 13))
 	e.run("cancel", e.svc.CancelOverdue)
-	if e.sub(e.a, "1").Subscription.Status != billing.StatusPastDue {
+	if e.sub(e.a, "1").Subscription.Status != entities.StatusPastDue {
 		t.Fatal("canceled before the grace ended")
 	}
 	e.clk.Set(at(4, 14))
 	e.run("cancel", e.svc.CancelOverdue)
 	v := e.sub(e.a, "1")
-	if v.Subscription.Status != billing.StatusCanceled || e.count("subscription.canceled") != 1 {
+	if v.Subscription.Status != entities.StatusCanceled || e.count("subscription.canceled") != 1 {
 		t.Fatalf("after 14/04: %s %v", v.Subscription.Status, e.keys())
 	}
 	// The open invoice stays payable: "pagou atrasado" reactivates (spec).
 	ch, _ := e.bank.GetCharge(ctx, v.Invoices[0].BankChargeID)
-	if ch.Status != bank.ChargePending || v.Invoices[0].Status != billing.InvoiceOpen {
+	if ch.Status != bank.ChargePending || v.Invoices[0].Status != entities.InvoiceOpen {
 		t.Fatalf("invoice %s, charge %s", v.Invoices[0].Status, ch.Status)
 	}
 }
@@ -389,7 +390,7 @@ func TestExpireTrialsPublishes(t *testing.T) {
 	}
 	e.clk.Set(at(3, 15))
 	e.run("expire", e.svc.ExpireTrials)
-	if e.sub(e.a, "1").Subscription.Status != billing.StatusTrialExpired || e.count("subscription.trial_expired") != 1 {
+	if e.sub(e.a, "1").Subscription.Status != entities.StatusTrialExpired || e.count("subscription.trial_expired") != 1 {
 		t.Fatalf("outbox = %v", e.keys())
 	}
 }
@@ -407,7 +408,7 @@ func TestRequestCancelEndsAtPeriodEnd(t *testing.T) {
 	}
 	e.clk.Set(at(4, 10))
 	e.run("end", e.svc.EndCanceledPeriods)
-	if e.sub(e.a, "1").Subscription.Status != billing.StatusCanceled || e.count("subscription.cancel_requested") != 1 || e.count("subscription.canceled") != 1 {
+	if e.sub(e.a, "1").Subscription.Status != entities.StatusCanceled || e.count("subscription.cancel_requested") != 1 || e.count("subscription.canceled") != 1 {
 		t.Fatalf("outbox = %v", e.keys())
 	}
 }
@@ -415,7 +416,7 @@ func TestRequestCancelEndsAtPeriodEnd(t *testing.T) {
 func TestSetCustomPricePublishesPlanChanged(t *testing.T) {
 	e := newEnv(t, 0)
 	e.migrate(e.a, "1", date(4, 10))
-	auth, err := e.svc.SetCustomPrice(ctx, e.a, "1", 4500, billing.PeriodMonthly)
+	auth, err := e.svc.SetCustomPrice(ctx, e.a, "1", 4500, utils.PeriodMonthly)
 	if err != nil || auth != nil {
 		t.Fatalf("SetCustomPrice = %+v, %v", auth, err)
 	}
@@ -443,7 +444,7 @@ func TestUseCasesNeverTouchOtherApp(t *testing.T) {
 	if err := e.svc.RequestCancel(ctx, e.b, "1"); !errors.Is(err, app.ErrNotFound) {
 		t.Fatalf("B RequestCancel err = %v", err)
 	}
-	if _, err := e.svc.SetCustomPrice(ctx, e.b, "1", 1, billing.PeriodMonthly); !errors.Is(err, app.ErrNotFound) {
+	if _, err := e.svc.SetCustomPrice(ctx, e.b, "1", 1, utils.PeriodMonthly); !errors.Is(err, app.ErrNotFound) {
 		t.Fatalf("B SetCustomPrice err = %v", err)
 	}
 	if e.sub(e.a, "1").Subscription.CancelAtPeriodEnd {

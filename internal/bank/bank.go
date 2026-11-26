@@ -8,7 +8,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 var (
@@ -32,9 +33,9 @@ type Payer struct {
 // ChargeRequest asks for a one-off charge (Pix with due date, or boleto with Pix).
 type ChargeRequest struct {
 	InvoiceID   string
-	Amount      billing.Cents
+	Amount      utils.Cents
 	DueDate     time.Time
-	Method      billing.Method
+	Method      entities.Method
 	Description string // carries the application's name, so the customer recognizes it
 	Payer       Payer
 }
@@ -53,7 +54,7 @@ const (
 type Charge struct {
 	ID            string
 	Status        ChargeStatus
-	Amount        billing.Cents
+	Amount        utils.Cents
 	PaidAt        *time.Time
 	FailureReason string // insufficient_funds or canceled_by_payer
 	PixCopyPaste  string
@@ -65,8 +66,8 @@ type Charge struct {
 // bank uses it to never create two for the same request.
 type RecurrenceRequest struct {
 	RecurrenceID string
-	Amount       billing.Cents
-	Period       billing.Period
+	Amount       utils.Cents
+	Period       utils.Period
 	FirstDueDate time.Time
 	PayFirstNow  bool
 	Description  string
@@ -98,7 +99,7 @@ type Recurrence struct {
 type ScheduleRequest struct {
 	RecurrenceID string
 	InvoiceID    string
-	Amount       billing.Cents
+	Amount       utils.Cents
 	DueDate      time.Time
 }
 

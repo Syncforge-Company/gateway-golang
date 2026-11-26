@@ -1,9 +1,10 @@
-package billing
+package entities
 
 import (
-	"errors"
 	"fmt"
 	"time"
+
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 // Status is where a subscription is in its life cycle.
@@ -15,13 +16,6 @@ const (
 	StatusActive       Status = "active"
 	StatusPastDue      Status = "past_due"
 	StatusCanceled     Status = "canceled"
-)
-
-var (
-	// ErrInvalidTransition is returned when a change is not allowed from the current state.
-	ErrInvalidTransition = errors.New("transição inválida")
-	// ErrNoTrial is returned when the application's policy has no free trial.
-	ErrNoTrial = errors.New("aplicação sem teste grátis")
 )
 
 // PayMethod is how a subscription pays each period.
@@ -57,9 +51,9 @@ type Subscription struct {
 	ID                string
 	ApplicationID     string
 	Customer          Customer
-	Plan              PlanCode
-	Period            Period
-	PriceCents        Cents
+	Plan              utils.PlanCode
+	Period            utils.Period
+	PriceCents        utils.Cents
 	CustomPrice       bool
 	Status            Status
 	PayMethod         PayMethod
@@ -72,33 +66,33 @@ type Subscription struct {
 }
 
 // NewTrial starts a free trial with the application's number of days.
-func NewTrial(appID string, c Customer, plan PlanCode, now time.Time, pol Policy) (Subscription, error) {
+func NewTrial(appID string, c Customer, plan utils.PlanCode, now time.Time, pol utils.Policy) (Subscription, error) {
 	if pol.TrialDays == 0 {
-		return Subscription{}, ErrNoTrial
+		return Subscription{}, utils.ErrNoTrial
 	}
 	return Subscription{
 		ApplicationID: appID,
 		Customer:      c,
 		Plan:          plan,
-		Period:        PeriodMonthly,
+		Period:        utils.PeriodMonthly,
 		Status:        StatusTrialing,
 		PayMethod:     PayInvoice,
-		TrialEndsAt:   AddDays(LocalDate(now), pol.TrialDays),
+		TrialEndsAt:   utils.AddDays(utils.LocalDate(now), pol.TrialDays),
 		Version:       1,
 	}, nil
 }
 
 // NewWithoutTrial creates a subscription that starts straight at the payment: a
 // "0-day trial", already over.
-func NewWithoutTrial(appID string, c Customer, plan PlanCode, now time.Time) Subscription {
+func NewWithoutTrial(appID string, c Customer, plan utils.PlanCode, now time.Time) Subscription {
 	return Subscription{
 		ApplicationID: appID,
 		Customer:      c,
 		Plan:          plan,
-		Period:        PeriodMonthly,
+		Period:        utils.PeriodMonthly,
 		Status:        StatusTrialExpired,
 		PayMethod:     PayInvoice,
-		TrialEndsAt:   LocalDate(now),
+		TrialEndsAt:   utils.LocalDate(now),
 		Version:       1,
 	}
 }
@@ -108,7 +102,7 @@ func (s *Subscription) bump() { s.Version++ }
 // ExpireTrial ends a trial whose last day has passed.
 func (s *Subscription) ExpireTrial(now time.Time) error {
 	if s.Status != StatusTrialing || now.Before(s.TrialEndsAt) {
-		return ErrInvalidTransition
+		return utils.ErrInvalidTransition
 	}
 	s.Status = StatusTrialExpired
 	s.bump()
@@ -118,17 +112,17 @@ func (s *Subscription) ExpireTrial(now time.Time) error {
 // Activate starts a paid cycle. The period begins at periodStart (the payment day,
 // or the end of the trial when the first Pix Automático payment came early), and the
 // anchor day restarts from it: reassinar starts a new cycle.
-func (s *Subscription) Activate(paidAt, periodStart time.Time, plan PlanCode, period Period, price Cents) error {
+func (s *Subscription) Activate(paidAt, periodStart time.Time, plan utils.PlanCode, period utils.Period, price utils.Cents) error {
 	switch s.Status {
 	case StatusTrialing, StatusTrialExpired, StatusPastDue, StatusCanceled:
 	default:
-		return ErrInvalidTransition
+		return utils.ErrInvalidTransition
 	}
-	start := LocalDate(periodStart)
+	start := utils.LocalDate(periodStart)
 	s.Status = StatusActive
 	s.Plan, s.Period, s.PriceCents = plan, period, price
 	s.AnchorDay = start.Day()
-	s.CurrentPeriodEnd = NextDueDate(start, period, s.AnchorDay)
+	s.CurrentPeriodEnd = utils.NextDueDate(start, period, s.AnchorDay)
 	s.CancelAtPeriodEnd = false
 	s.CanceledAt = nil
 	s.bump()
@@ -137,11 +131,11 @@ func (s *Subscription) Activate(paidAt, periodStart time.Time, plan PlanCode, pe
 
 // ActivateUntil activates a trialing subscription without payment, because the
 // customer authorized Pix Automático: the first charge is on firstDue.
-func (s *Subscription) ActivateUntil(firstDue time.Time, plan PlanCode, period Period, price Cents) error {
+func (s *Subscription) ActivateUntil(firstDue time.Time, plan utils.PlanCode, period utils.Period, price utils.Cents) error {
 	if s.Status != StatusTrialing {
-		return ErrInvalidTransition
+		return utils.ErrInvalidTransition
 	}
-	due := LocalDate(firstDue)
+	due := utils.LocalDate(firstDue)
 	s.Status = StatusActive
 	s.Plan, s.Period, s.PriceCents = plan, period, price
 	s.AnchorDay = due.Day()
@@ -154,10 +148,10 @@ func (s *Subscription) ActivateUntil(firstDue time.Time, plan PlanCode, period P
 // Renew moves the period forward one cycle from the previous end.
 func (s *Subscription) Renew(paidAt time.Time) error {
 	if s.Status != StatusActive && s.Status != StatusPastDue {
-		return ErrInvalidTransition
+		return utils.ErrInvalidTransition
 	}
 	s.Status = StatusActive
-	s.CurrentPeriodEnd = NextDueDate(s.CurrentPeriodEnd, s.Period, s.AnchorDay)
+	s.CurrentPeriodEnd = utils.NextDueDate(s.CurrentPeriodEnd, s.Period, s.AnchorDay)
 	s.bump()
 	return nil
 }
@@ -165,7 +159,7 @@ func (s *Subscription) Renew(paidAt time.Time) error {
 // MarkPastDue flags an active subscription whose invoice was not paid on time.
 func (s *Subscription) MarkPastDue(now time.Time) error {
 	if s.Status != StatusActive {
-		return ErrInvalidTransition
+		return utils.ErrInvalidTransition
 	}
 	s.Status = StatusPastDue
 	s.bump()
@@ -175,7 +169,7 @@ func (s *Subscription) MarkPastDue(now time.Time) error {
 // CancelForNonPayment ends a past-due subscription.
 func (s *Subscription) CancelForNonPayment(now time.Time) error {
 	if s.Status != StatusPastDue {
-		return ErrInvalidTransition
+		return utils.ErrInvalidTransition
 	}
 	s.Status = StatusCanceled
 	s.CanceledAt = &now
@@ -186,7 +180,7 @@ func (s *Subscription) CancelForNonPayment(now time.Time) error {
 // RequestCancel ends the subscription at the end of the paid period.
 func (s *Subscription) RequestCancel() error {
 	if s.Status != StatusActive {
-		return ErrInvalidTransition
+		return utils.ErrInvalidTransition
 	}
 	if s.CancelAtPeriodEnd {
 		return nil
@@ -199,7 +193,7 @@ func (s *Subscription) RequestCancel() error {
 // EndPeriod cancels a subscription that asked to cancel once its period is over.
 func (s *Subscription) EndPeriod(now time.Time) error {
 	if !s.CancelAtPeriodEnd || s.Status == StatusCanceled || now.Before(s.CurrentPeriodEnd) {
-		return ErrInvalidTransition
+		return utils.ErrInvalidTransition
 	}
 	s.Status = StatusCanceled
 	s.CanceledAt = &now
@@ -208,7 +202,7 @@ func (s *Subscription) EndPeriod(now time.Time) error {
 }
 
 // SetCustomPrice marks a special price that holds on every renewal.
-func (s *Subscription) SetCustomPrice(price Cents, period Period) {
+func (s *Subscription) SetCustomPrice(price utils.Cents, period utils.Period) {
 	if s.CustomPrice && s.PriceCents == price && s.Period == period {
 		return
 	}

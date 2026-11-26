@@ -13,8 +13,8 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
-	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 	"github.com/Syncforge-Company/gateway-golang/internal/testdb"
 	"github.com/Syncforge-Company/gateway-golang/internal/webhooks"
@@ -85,10 +85,10 @@ func TestChargesQueueRoutesRecurrenceVerify(t *testing.T) {
 	}
 }
 
-type twoApps map[string]apps.Application
+type twoApps map[string]entities.Application
 
-func (a twoApps) ByID(_ context.Context, id string) (apps.Application, error) { return a[id], nil }
-func (a twoApps) Secret(context.Context, string) ([]byte, error)              { return []byte("s"), nil }
+func (a twoApps) ByID(_ context.Context, id string) (entities.Application, error) { return a[id], nil }
+func (a twoApps) Secret(context.Context, string) ([]byte, error)                  { return []byte("s"), nil }
 
 // One application answering 503 must not delay another: its event goes to the waiting
 // queue and the main queue keeps flowing.

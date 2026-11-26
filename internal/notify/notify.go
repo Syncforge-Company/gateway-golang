@@ -17,9 +17,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
-	"github.com/Syncforge-Company/gateway-golang/internal/apps"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 //go:embed templates/*.html
@@ -76,12 +76,12 @@ func (l LogSender) Send(_ context.Context, e Email) error {
 
 // Apps is what the e-mails need from the registry.
 type Apps interface {
-	ByID(ctx context.Context, id string) (apps.Application, error)
+	ByID(ctx context.Context, id string) (entities.Application, error)
 }
 
 // Customers finds the customer's e-mail (events do not carry it).
 type Customers interface {
-	CustomerFor(ctx context.Context, tx pgx.Tx, appID, ref string) (billing.Customer, error)
+	CustomerFor(ctx context.Context, tx pgx.Tx, appID, ref string) (entities.Customer, error)
 }
 
 // Notifier turns events into e-mails.
@@ -118,7 +118,7 @@ func formatDate(t *time.Time) string {
 	if t == nil || t.IsZero() {
 		return ""
 	}
-	return billing.LocalDate(*t).Format("02/01/2006")
+	return utils.LocalDate(*t).Format("02/01/2006")
 }
 
 // HandleEvent sends the e-mail of an event, if that event has one.
@@ -133,7 +133,7 @@ func (n *Notifier) HandleEvent(ctx context.Context, tx pgx.Tx, msg rabbitmq.Mess
 	}
 	tmpl := ev.Type
 	if ev.Type == "subscription.plan_changed" {
-		if ev.Subscription.Autopay == nil || ev.Subscription.Autopay.Status != string(billing.RecurrencePending) {
+		if ev.Subscription.Autopay == nil || ev.Subscription.Autopay.Status != string(entities.RecurrencePending) {
 			return nil
 		}
 		tmpl = "autopay.pending"
@@ -150,18 +150,18 @@ func (n *Notifier) HandleEvent(ctx context.Context, tx pgx.Tx, msg rabbitmq.Mess
 
 	d := emailData{
 		AppName: a.Name, PanelURL: a.PanelURL, CustomerName: c.Name,
-		Price: billing.Cents(ev.Subscription.PriceCents).String(), PeriodEnd: formatDate(ev.Subscription.CurrentPeriodEnd),
+		Price: utils.Cents(ev.Subscription.PriceCents).String(), PeriodEnd: formatDate(ev.Subscription.CurrentPeriodEnd),
 		TrialEnd: formatDate(ev.Subscription.TrialEndsAt),
 	}
 	if ev.Subscription.TrialEndsAt != nil {
-		d.Days = billing.DaysBetween(ev.OccurredAt, *ev.Subscription.TrialEndsAt)
+		d.Days = utils.DaysBetween(ev.OccurredAt, *ev.Subscription.TrialEndsAt)
 	}
 	if inv := ev.Invoice; inv != nil {
-		d.Amount = billing.Cents(inv.AmountCents).String()
+		d.Amount = utils.Cents(inv.AmountCents).String()
 		d.DueDate = formatDate(&inv.DueDate)
 		d.NextRetry = formatDate(inv.NextRetryDate)
 		d.Pix, d.BoletoLine, d.BoletoURL = inv.PixCopyPaste, inv.BoletoLine, inv.BoletoURL
-		d.Debit = inv.Method == string(billing.MethodAutomatic) && inv.PixCopyPaste == ""
+		d.Debit = inv.Method == string(entities.MethodAutomatic) && inv.PixCopyPaste == ""
 	}
 
 	var body bytes.Buffer

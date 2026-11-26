@@ -7,18 +7,18 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/apps"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/outbox"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 // Routines. Each one goes through every application with its own policy, and each
 // subscription is handled in its own transaction: one failure does not stop the rest.
 
 // listSubs reads a list in a short transaction.
-func (s *Service) listSubs(ctx context.Context, fn func(pgx.Tx) ([]billing.Subscription, error)) ([]billing.Subscription, error) {
-	var out []billing.Subscription
+func (s *Service) listSubs(ctx context.Context, fn func(pgx.Tx) ([]entities.Subscription, error)) ([]entities.Subscription, error) {
+	var out []entities.Subscription
 	err := s.tx(ctx, func(tx pgx.Tx) error {
 		var err error
 		out, err = fn(tx)
@@ -27,8 +27,8 @@ func (s *Service) listSubs(ctx context.Context, fn func(pgx.Tx) ([]billing.Subsc
 	return out, err
 }
 
-func (s *Service) listInvoices(ctx context.Context, fn func(pgx.Tx) ([]billing.Invoice, error)) ([]billing.Invoice, error) {
-	var out []billing.Invoice
+func (s *Service) listInvoices(ctx context.Context, fn func(pgx.Tx) ([]entities.Invoice, error)) ([]entities.Invoice, error) {
+	var out []entities.Invoice
 	err := s.tx(ctx, func(tx pgx.Tx) error {
 		var err error
 		out, err = fn(tx)
@@ -39,7 +39,7 @@ func (s *Service) listInvoices(ctx context.Context, fn func(pgx.Tx) ([]billing.I
 
 // eachSub locks each subscription again (its state may have changed since the list)
 // and runs fn in its own transaction.
-func (s *Service) eachSub(ctx context.Context, subs []billing.Subscription, fn func(tx pgx.Tx, sub *billing.Subscription) error) error {
+func (s *Service) eachSub(ctx context.Context, subs []entities.Subscription, fn func(tx pgx.Tx, sub *entities.Subscription) error) error {
 	var errs []error
 	for _, listed := range subs {
 		err := s.tx(ctx, func(tx pgx.Tx) error {
@@ -59,16 +59,16 @@ func (s *Service) eachSub(ctx context.Context, subs []billing.Subscription, fn f
 // GenerateDueInvoices creates the next period's invoice for active subscriptions whose
 // period ends within the policy's lead days.
 func (s *Service) GenerateDueInvoices(ctx context.Context) error {
-	return s.eachApp(ctx, func(a apps.Application, pol billing.Policy) error {
-		limit := billing.AddDays(billing.LocalDate(s.now()), pol.InvoiceLeadDays)
-		subs, err := s.listSubs(ctx, func(tx pgx.Tx) ([]billing.Subscription, error) {
+	return s.eachApp(ctx, func(a entities.Application, pol utils.Policy) error {
+		limit := utils.AddDays(utils.LocalDate(s.now()), pol.InvoiceLeadDays)
+		subs, err := s.listSubs(ctx, func(tx pgx.Tx) ([]entities.Subscription, error) {
 			return s.Repo.ActiveDueWithin(ctx, tx, a.ID, limit)
 		})
 		if err != nil {
 			return err
 		}
-		return s.eachSub(ctx, subs, func(tx pgx.Tx, sub *billing.Subscription) error {
-			if sub.Status != billing.StatusActive || sub.CancelAtPeriodEnd || sub.CurrentPeriodEnd.After(limit) {
+		return s.eachSub(ctx, subs, func(tx pgx.Tx, sub *entities.Subscription) error {
+			if sub.Status != entities.StatusActive || sub.CancelAtPeriodEnd || sub.CurrentPeriodEnd.After(limit) {
 				return nil
 			}
 			if _, err := s.Repo.OpenInvoiceFor(ctx, tx, sub.ID); err == nil {
@@ -82,32 +82,32 @@ func (s *Service) GenerateDueInvoices(ctx context.Context) error {
 }
 
 // renewalInvoice is the invoice of the period that starts when the current one ends.
-func renewalInvoice(a apps.Application, sub billing.Subscription, method billing.Method) billing.Invoice {
-	start := billing.LocalDate(sub.CurrentPeriodEnd)
-	return billing.Invoice{
+func renewalInvoice(a entities.Application, sub entities.Subscription, method entities.Method) entities.Invoice {
+	start := utils.LocalDate(sub.CurrentPeriodEnd)
+	return entities.Invoice{
 		ApplicationID: a.ID, SubscriptionID: sub.ID, Plan: sub.Plan, Period: sub.Period, AmountCents: sub.PriceCents,
-		Method: method, DueDate: start, PeriodStart: start, PeriodEnd: billing.NextDueDate(start, sub.Period, sub.AnchorDay),
-		Status: billing.InvoiceOpen,
+		Method: method, DueDate: start, PeriodStart: start, PeriodEnd: utils.NextDueDate(start, sub.Period, sub.AnchorDay),
+		Status: entities.InvoiceOpen,
 	}
 }
 
 // SendReminders publishes subscription.trial_ending on the policy's days and
 // invoice.due_soon DueReminderDays before the due date, each at most once a day.
 func (s *Service) SendReminders(ctx context.Context) error {
-	return s.eachApp(ctx, func(a apps.Application, pol billing.Policy) error {
-		today := billing.LocalDate(s.now())
+	return s.eachApp(ctx, func(a entities.Application, pol utils.Policy) error {
+		today := utils.LocalDate(s.now())
 		maxDays := 0
 		for _, d := range pol.TrialReminderDays {
 			maxDays = max(maxDays, d)
 		}
-		trials, err := s.listSubs(ctx, func(tx pgx.Tx) ([]billing.Subscription, error) {
-			return s.Repo.TrialsEndingBefore(ctx, tx, a.ID, billing.AddDays(today, maxDays))
+		trials, err := s.listSubs(ctx, func(tx pgx.Tx) ([]entities.Subscription, error) {
+			return s.Repo.TrialsEndingBefore(ctx, tx, a.ID, utils.AddDays(today, maxDays))
 		})
 		if err != nil {
 			return err
 		}
-		errTrials := s.eachSub(ctx, trials, func(tx pgx.Tx, sub *billing.Subscription) error {
-			if sub.Status != billing.StatusTrialing || !slices.Contains(pol.TrialReminderDays, billing.DaysBetween(today, sub.TrialEndsAt)) {
+		errTrials := s.eachSub(ctx, trials, func(tx pgx.Tx, sub *entities.Subscription) error {
+			if sub.Status != entities.StatusTrialing || !slices.Contains(pol.TrialReminderDays, utils.DaysBetween(today, sub.TrialEndsAt)) {
 				return nil
 			}
 			first, err := s.Repo.MarkReminderSent(ctx, tx, sub.ID, "trial_ending", today)
@@ -117,15 +117,15 @@ func (s *Service) SendReminders(ctx context.Context) error {
 			return s.publish(ctx, tx, a, "subscription.trial_ending", *sub, nil)
 		})
 
-		invs, err := s.listInvoices(ctx, func(tx pgx.Tx) ([]billing.Invoice, error) {
-			return s.Repo.OpenInvoicesDueBefore(ctx, tx, a.ID, billing.AddDays(today, pol.DueReminderDays+1))
+		invs, err := s.listInvoices(ctx, func(tx pgx.Tx) ([]entities.Invoice, error) {
+			return s.Repo.OpenInvoicesDueBefore(ctx, tx, a.ID, utils.AddDays(today, pol.DueReminderDays+1))
 		})
 		if err != nil {
 			return errors.Join(errTrials, err)
 		}
 		var errs []error
 		for _, inv := range invs {
-			if billing.DaysBetween(today, inv.DueDate) != pol.DueReminderDays {
+			if utils.DaysBetween(today, inv.DueDate) != pol.DueReminderDays {
 				continue
 			}
 			err := s.tx(ctx, func(tx pgx.Tx) error {
@@ -147,15 +147,15 @@ func (s *Service) SendReminders(ctx context.Context) error {
 
 // ExpireTrials ends the trials whose last day passed.
 func (s *Service) ExpireTrials(ctx context.Context) error {
-	return s.eachApp(ctx, func(a apps.Application, _ billing.Policy) error {
+	return s.eachApp(ctx, func(a entities.Application, _ utils.Policy) error {
 		now := s.now()
-		subs, err := s.listSubs(ctx, func(tx pgx.Tx) ([]billing.Subscription, error) {
+		subs, err := s.listSubs(ctx, func(tx pgx.Tx) ([]entities.Subscription, error) {
 			return s.Repo.TrialsEndingBefore(ctx, tx, a.ID, now)
 		})
 		if err != nil {
 			return err
 		}
-		return s.eachSub(ctx, subs, func(tx pgx.Tx, sub *billing.Subscription) error {
+		return s.eachSub(ctx, subs, func(tx pgx.Tx, sub *entities.Subscription) error {
 			old := sub.Version
 			if err := sub.ExpireTrial(now); err != nil {
 				return nil // no longer trialing: nothing to do
@@ -171,17 +171,17 @@ func (s *Service) ExpireTrials(ctx context.Context) error {
 // MarkOverdue flags active subscriptions whose one-off invoice passed its due date
 // (Pix Automático failures are handled by the retries).
 func (s *Service) MarkOverdue(ctx context.Context) error {
-	return s.eachApp(ctx, func(a apps.Application, _ billing.Policy) error {
+	return s.eachApp(ctx, func(a entities.Application, _ utils.Policy) error {
 		now := s.now()
-		invs, err := s.listInvoices(ctx, func(tx pgx.Tx) ([]billing.Invoice, error) {
-			return s.Repo.OpenInvoicesDueBefore(ctx, tx, a.ID, billing.LocalDate(now))
+		invs, err := s.listInvoices(ctx, func(tx pgx.Tx) ([]entities.Invoice, error) {
+			return s.Repo.OpenInvoicesDueBefore(ctx, tx, a.ID, utils.LocalDate(now))
 		})
 		if err != nil {
 			return err
 		}
 		var errs []error
 		for _, inv := range invs {
-			if inv.Method == billing.MethodAutomatic {
+			if inv.Method == entities.MethodAutomatic {
 				continue
 			}
 			errs = append(errs, s.tx(ctx, func(tx pgx.Tx) error {
@@ -206,15 +206,15 @@ func (s *Service) MarkOverdue(ctx context.Context) error {
 // CancelOverdue cancels past-due subscriptions after the grace days. The open invoice
 // stays payable: paying it late reactivates the subscription (spec: "pagou atrasado").
 func (s *Service) CancelOverdue(ctx context.Context) error {
-	return s.eachApp(ctx, func(a apps.Application, pol billing.Policy) error {
+	return s.eachApp(ctx, func(a entities.Application, pol utils.Policy) error {
 		now := s.now()
-		subs, err := s.listSubs(ctx, func(tx pgx.Tx) ([]billing.Subscription, error) {
-			return s.Repo.PastDueBefore(ctx, tx, a.ID, billing.AddDays(billing.LocalDate(now), -pol.GraceDays))
+		subs, err := s.listSubs(ctx, func(tx pgx.Tx) ([]entities.Subscription, error) {
+			return s.Repo.PastDueBefore(ctx, tx, a.ID, utils.AddDays(utils.LocalDate(now), -pol.GraceDays))
 		})
 		if err != nil {
 			return err
 		}
-		return s.eachSub(ctx, subs, func(tx pgx.Tx, sub *billing.Subscription) error {
+		return s.eachSub(ctx, subs, func(tx pgx.Tx, sub *entities.Subscription) error {
 			old := sub.Version
 			if sub.CancelForNonPayment(now) != nil {
 				return nil
@@ -232,15 +232,15 @@ func (s *Service) CancelOverdue(ctx context.Context) error {
 
 // EndCanceledPeriods cancels the subscriptions that asked to cancel once their period ends.
 func (s *Service) EndCanceledPeriods(ctx context.Context) error {
-	return s.eachApp(ctx, func(a apps.Application, _ billing.Policy) error {
+	return s.eachApp(ctx, func(a entities.Application, _ utils.Policy) error {
 		now := s.now()
-		subs, err := s.listSubs(ctx, func(tx pgx.Tx) ([]billing.Subscription, error) {
+		subs, err := s.listSubs(ctx, func(tx pgx.Tx) ([]entities.Subscription, error) {
 			return s.Repo.EndingPeriodsBefore(ctx, tx, a.ID, now)
 		})
 		if err != nil {
 			return err
 		}
-		return s.eachSub(ctx, subs, func(tx pgx.Tx, sub *billing.Subscription) error {
+		return s.eachSub(ctx, subs, func(tx pgx.Tx, sub *entities.Subscription) error {
 			old := sub.Version
 			if sub.EndPeriod(now) != nil {
 				return nil

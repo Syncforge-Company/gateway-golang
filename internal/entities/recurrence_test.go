@@ -1,8 +1,10 @@
-package billing
+package entities
 
 import (
 	"errors"
 	"testing"
+
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 func TestRecurrenceTransitions(t *testing.T) {
@@ -34,7 +36,7 @@ func TestRecurrenceTransitions(t *testing.T) {
 		r := Recurrence{Status: c.from}
 		changed, err := c.do(&r)
 		if c.err {
-			if !errors.Is(err, ErrInvalidTransition) || changed || r.Status != c.from {
+			if !errors.Is(err, utils.ErrInvalidTransition) || changed || r.Status != c.from {
 				t.Errorf("%s: changed=%v err=%v status=%s", c.name, changed, err, r.Status)
 			}
 			continue

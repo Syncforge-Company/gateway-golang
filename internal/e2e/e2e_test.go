@@ -23,15 +23,16 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
 	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/crypto/hmacsig"
 	"github.com/Syncforge-Company/gateway-golang/internal/database"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/outbox"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 	"github.com/Syncforge-Company/gateway-golang/internal/notify"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
 	"github.com/Syncforge-Company/gateway-golang/internal/testdb"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 	"github.com/Syncforge-Company/gateway-golang/internal/webhooks"
 	"github.com/Syncforge-Company/gateway-golang/internal/worker"
 )
@@ -94,7 +95,7 @@ type gateway struct {
 	sim    *simulated.Bank
 	clk    *clock.Manual
 	mail   *notify.MemorySender
-	a, b   apps.Application
+	a, b   entities.Application
 	ra, rb *receiver
 }
 
@@ -135,8 +136,8 @@ func start(t *testing.T, now time.Time) *gateway {
 	g := &gateway{t: t, pool: pool, clk: clock.NewManual(now), mail: &notify.MemorySender{}}
 	g.ra, g.rb = newReceiver(t), newReceiver(t)
 	reg := &apps.Registry{Pool: pool, Key: [32]byte{9}, Env: "prod"}
-	mk := func(slug string, r *receiver) apps.Application {
-		a, secret, err := reg.Create(ctx, apps.NewApplication{Slug: slug, Name: "Aplicação " + strings.ToUpper(slug[len(slug)-1:]),
+	mk := func(slug string, r *receiver) entities.Application {
+		a, secret, err := reg.Create(ctx, entities.NewApplication{Slug: slug, Name: "Aplicação " + strings.ToUpper(slug[len(slug)-1:]),
 			EventsURL: strings.Replace(r.srv.URL, "http://", "https://", 1), SenderName: "Equipe " + slug, ReplyTo: "c@" + slug + ".example",
 			PanelURL: "https://" + slug + ".example", InvoiceDescription: "Licença"})
 		if err != nil {
@@ -164,7 +165,7 @@ func start(t *testing.T, now time.Time) *gateway {
 		})
 	})
 	g.svc = &app.Service{Pool: pool, Repo: store.Store{}, Apps: reg, Bank: g.sim, Clock: g.clk,
-		Defaults: billing.Policy{TrialDays: 14, InvoiceLeadDays: 5, GraceDays: 3, DueReminderDays: 3, TrialReminderDays: []int{3, 1}}}
+		Defaults: utils.Policy{TrialDays: 14, InvoiceLeadDays: 5, GraceDays: 3, DueReminderDays: 3, TrialReminderDays: []int{3, 1}}}
 
 	pub, err := rabbitmq.NewPublisher(conn)
 	if err != nil {
@@ -207,18 +208,18 @@ func (g *gateway) job(name string) {
 	}
 }
 
-func customer(ref string) billing.Customer {
-	return billing.Customer{Ref: ref, Name: "Cliente " + ref, Document: "doc-" + ref, Email: ref + "@cliente.example"}
+func customer(ref string) entities.Customer {
+	return entities.Customer{Ref: ref, Name: "Cliente " + ref, Document: "doc-" + ref, Email: ref + "@cliente.example"}
 }
 
 func TestTwoAppsNeverCrossEvents(t *testing.T) {
 	g := start(t, time.Now())
-	for _, a := range []apps.Application{g.a, g.b} {
+	for _, a := range []entities.Application{g.a, g.b} {
 		if _, err := g.svc.StartTrial(ctx, a, app.StartTrialInput{Customer: customer("1"), Plan: "plus"}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	inv, _, err := g.svc.Subscribe(ctx, g.a, app.SubscribeInput{Customer: customer("1"), Plan: "plus", Period: billing.PeriodMonthly, Price: 6000, Method: billing.MethodPix})
+	inv, _, err := g.svc.Subscribe(ctx, g.a, app.SubscribeInput{Customer: customer("1"), Plan: "plus", Period: utils.PeriodMonthly, Price: 6000, Method: entities.MethodPix})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +245,7 @@ func TestTwoAppsNeverCrossEvents(t *testing.T) {
 	}
 	va, _ := g.svc.GetSubscription(ctx, g.a, "1")
 	vb, _ := g.svc.GetSubscription(ctx, g.b, "1")
-	if va.Subscription.Status != billing.StatusActive || vb.Subscription.Status != billing.StatusTrialing {
+	if va.Subscription.Status != entities.StatusActive || vb.Subscription.Status != entities.StatusTrialing {
 		t.Fatalf("A %s, B %s", va.Subscription.Status, vb.Subscription.Status)
 	}
 	g.waitFor("payment e-mail", func() bool {
@@ -257,7 +258,7 @@ func TestTwoAppsNeverCrossEvents(t *testing.T) {
 	})
 }
 
-func at(m time.Month, d int) time.Time { return time.Date(2027, m, d, 12, 0, 0, 0, billing.Manaus) }
+func at(m time.Month, d int) time.Time { return time.Date(2027, m, d, 12, 0, 0, 0, utils.Manaus) }
 
 func TestAutomaticPixFullCycle(t *testing.T) {
 	g := start(t, at(3, 1))
@@ -265,7 +266,7 @@ func TestAutomaticPixFullCycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.clk.Set(at(3, 5))
-	auth, err := g.svc.SubscribeAutomatic(ctx, g.a, app.SubscribeInput{Customer: customer("1"), Plan: "plus", Period: billing.PeriodMonthly, Price: 6000})
+	auth, err := g.svc.SubscribeAutomatic(ctx, g.a, app.SubscribeInput{Customer: customer("1"), Plan: "plus", Period: utils.PeriodMonthly, Price: 6000})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,8 +299,8 @@ func TestAutomaticPixFullCycle(t *testing.T) {
 	g.waitFor("renewal", func() bool { return g.ra.has("invoice.paid", "subscription.renewed") })
 
 	v, _ = g.svc.GetSubscription(ctx, g.a, "1")
-	end := time.Date(2027, 4, 15, 0, 0, 0, 0, billing.Manaus)
-	if v.Subscription.Status != billing.StatusActive || !v.Subscription.CurrentPeriodEnd.Equal(end) {
+	end := time.Date(2027, 4, 15, 0, 0, 0, 0, utils.Manaus)
+	if v.Subscription.Status != entities.StatusActive || !v.Subscription.CurrentPeriodEnd.Equal(end) {
 		t.Fatalf("sub = %+v", v.Subscription)
 	}
 	g.waitFor("failure e-mail", func() bool {

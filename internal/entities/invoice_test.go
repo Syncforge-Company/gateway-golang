@@ -1,13 +1,15 @@
-package billing
+package entities
 
 import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 func openInvoice(method Method, due time.Time) Invoice {
-	return Invoice{ID: "inv-1", ApplicationID: "app-a", SubscriptionID: "sub-1", Plan: "plus", Period: PeriodMonthly,
+	return Invoice{ID: "inv-1", ApplicationID: "app-a", SubscriptionID: "sub-1", Plan: "plus", Period: utils.PeriodMonthly,
 		AmountCents: 6000, Method: method, DueDate: due, Status: InvoiceOpen}
 }
 
@@ -100,7 +102,7 @@ func TestRetrySchedule(t *testing.T) {
 func TestStartRetry(t *testing.T) {
 	inv := openInvoice(MethodAutomatic, date(2027, 3, 10))
 	inv.MarkFailed(noonManaus(2027, 3, 10))
-	if err := inv.StartRetry(noonManaus(2027, 3, 10)); !errors.Is(err, ErrInvalidTransition) {
+	if err := inv.StartRetry(noonManaus(2027, 3, 10)); !errors.Is(err, utils.ErrInvalidTransition) {
 		t.Errorf("StartRetry same day err = %v", err)
 	}
 	if err := inv.StartRetry(noonManaus(2027, 3, 11)); err != nil {

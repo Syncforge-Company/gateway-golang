@@ -8,13 +8,14 @@ import (
 	"testing"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/apps"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/testdb"
 )
 
 var ctx = context.Background()
 
-func newApp(slug string) apps.NewApplication {
-	return apps.NewApplication{
+func newApp(slug string) entities.NewApplication {
+	return entities.NewApplication{
 		Slug: slug, Name: "App " + slug, EventsURL: "https://" + slug + ".example/events", SenderName: "Equipe",
 		ReplyTo: "contato@" + slug + ".example", PanelURL: "https://" + slug + ".example", InvoiceDescription: "Licença",
 	}
@@ -76,12 +77,12 @@ func TestUpdateAndDeactivate(t *testing.T) {
 	_, _, _ = reg.Create(ctx, newApp("demo"))
 	lead := 7
 	name := "Demo Novo"
-	app, err := reg.Update(ctx, "demo", apps.Patch{Name: &name, Overrides: &apps.PolicyOverrides{InvoiceLeadDays: &lead}})
+	app, err := reg.Update(ctx, "demo", apps.Patch{Name: &name, Overrides: &entities.PolicyOverrides{InvoiceLeadDays: &lead}})
 	if err != nil || app.Name != name || app.Overrides.InvoiceLeadDays == nil || *app.Overrides.InvoiceLeadDays != 7 {
 		t.Fatalf("Update = %+v, %v", app, err)
 	}
 	bad := 1
-	if _, err := reg.Update(ctx, "demo", apps.Patch{Overrides: &apps.PolicyOverrides{InvoiceLeadDays: &bad}}); err == nil {
+	if _, err := reg.Update(ctx, "demo", apps.Patch{Overrides: &entities.PolicyOverrides{InvoiceLeadDays: &bad}}); err == nil {
 		t.Fatal("Update accepted lead 1")
 	}
 	if err := reg.SetActive(ctx, "demo", false); err != nil {

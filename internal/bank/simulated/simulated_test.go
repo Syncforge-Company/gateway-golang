@@ -9,13 +9,14 @@ import (
 	"time"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/bank"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 var ctx = context.Background()
 
-func day(m time.Month, d int) time.Time { return time.Date(2027, m, d, 12, 0, 0, 0, billing.Manaus) }
+func day(m time.Month, d int) time.Time { return time.Date(2027, m, d, 12, 0, 0, 0, utils.Manaus) }
 
 type recorder struct {
 	mu      sync.Mutex
@@ -39,7 +40,7 @@ var payer = bank.Payer{Name: "Cliente", Document: "11122233344", Email: "c@examp
 
 func TestCreateThenGetPending(t *testing.T) {
 	b, _, _ := newBank(day(3, 1))
-	c, err := b.CreateCharge(ctx, bank.ChargeRequest{InvoiceID: "inv-1", Amount: 6000, DueDate: day(3, 1), Method: billing.MethodBoleto, Description: "Demo - plus monthly", Payer: payer})
+	c, err := b.CreateCharge(ctx, bank.ChargeRequest{InvoiceID: "inv-1", Amount: 6000, DueDate: day(3, 1), Method: entities.MethodBoleto, Description: "Demo - plus monthly", Payer: payer})
 	if err != nil || c.ID == "" || c.Status != bank.ChargePending || !strings.HasPrefix(c.PixCopyPaste, "SIMULADO-") || c.BoletoLine == "" {
 		t.Fatalf("CreateCharge = %+v, %v", c, err)
 	}
@@ -54,7 +55,7 @@ func TestCreateThenGetPending(t *testing.T) {
 
 func TestPayCallsNoticeAndGetReturnsPaid(t *testing.T) {
 	b, _, rec := newBank(day(3, 1))
-	c, _ := b.CreateCharge(ctx, bank.ChargeRequest{InvoiceID: "inv-1", Amount: 6000, DueDate: day(3, 1), Method: billing.MethodPix, Payer: payer})
+	c, _ := b.CreateCharge(ctx, bank.ChargeRequest{InvoiceID: "inv-1", Amount: 6000, DueDate: day(3, 1), Method: entities.MethodPix, Payer: payer})
 	if err := b.Pay(c.ID, day(3, 1)); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +70,7 @@ func TestPayCallsNoticeAndGetReturnsPaid(t *testing.T) {
 
 func TestCancelThenPayFails(t *testing.T) {
 	b, _, _ := newBank(day(3, 1))
-	c, _ := b.CreateCharge(ctx, bank.ChargeRequest{InvoiceID: "inv-1", Amount: 6000, DueDate: day(3, 1), Method: billing.MethodPix, Payer: payer})
+	c, _ := b.CreateCharge(ctx, bank.ChargeRequest{InvoiceID: "inv-1", Amount: 6000, DueDate: day(3, 1), Method: entities.MethodPix, Payer: payer})
 	if err := b.CancelCharge(ctx, c.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +81,7 @@ func TestCancelThenPayFails(t *testing.T) {
 
 func recurrence(t *testing.T, b *Bank, payNow bool) bank.Recurrence {
 	t.Helper()
-	r, err := b.CreateRecurrence(ctx, bank.RecurrenceRequest{RecurrenceID: "rec-1", Amount: 6000, Period: billing.PeriodMonthly,
+	r, err := b.CreateRecurrence(ctx, bank.RecurrenceRequest{RecurrenceID: "rec-1", Amount: 6000, Period: utils.PeriodMonthly,
 		FirstDueDate: day(3, 15), PayFirstNow: payNow, Description: "Demo", Payer: payer})
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +99,7 @@ func TestRecurrencePayFirstNowHasCharge(t *testing.T) {
 	if c.Status != bank.ChargePending || c.Amount != 6000 {
 		t.Fatalf("first charge: %+v", c)
 	}
-	again, _ := b.CreateRecurrence(ctx, bank.RecurrenceRequest{RecurrenceID: "rec-1", Amount: 6000, Period: billing.PeriodMonthly, FirstDueDate: day(3, 15), PayFirstNow: true})
+	again, _ := b.CreateRecurrence(ctx, bank.RecurrenceRequest{RecurrenceID: "rec-1", Amount: 6000, Period: utils.PeriodMonthly, FirstDueDate: day(3, 15), PayFirstNow: true})
 	if again.ID != r.ID {
 		t.Fatal("the same RecurrenceID created a second recurrence")
 	}

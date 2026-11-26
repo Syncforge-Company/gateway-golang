@@ -13,16 +13,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
-	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/database"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 // Registry is what the API needs from the application registry.
 type Registry interface {
-	BySlug(ctx context.Context, slug string) (apps.Application, error)
+	BySlug(ctx context.Context, slug string) (entities.Application, error)
 	Secret(ctx context.Context, appID string) ([]byte, error)
 }
 
@@ -87,13 +87,13 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusNotFound, "not_found", "Cliente não encontrado.")
 	case errors.Is(err, app.ErrTrialUsed):
 		writeError(w, http.StatusConflict, "trial_used", "Este documento já usou o teste grátis.")
-	case errors.Is(err, billing.ErrNoTrial):
+	case errors.Is(err, utils.ErrNoTrial):
 		writeError(w, http.StatusConflict, "no_trial", "Esta aplicação não tem teste grátis.")
 	case errors.Is(err, app.ErrAlreadySubscribed):
 		writeError(w, http.StatusConflict, "already_subscribed", "O cliente já tem assinatura.")
 	case errors.Is(err, app.ErrAlreadyAutomatic):
 		writeError(w, http.StatusConflict, "already_automatic", "A assinatura já está no Pix Automático.")
-	case errors.Is(err, billing.ErrInvalidTransition):
+	case errors.Is(err, utils.ErrInvalidTransition):
 		writeError(w, http.StatusConflict, "invalid_transition", "A assinatura não permite esta operação agora.")
 	default:
 		if s.Logger != nil {

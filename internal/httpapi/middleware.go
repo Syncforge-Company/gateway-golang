@@ -10,6 +10,7 @@ import (
 
 	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/crypto/hmacsig"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 )
 
 const (
@@ -20,8 +21,8 @@ const (
 type ctxKey struct{}
 
 // ApplicationFrom returns the application authenticated for this request.
-func ApplicationFrom(ctx context.Context) apps.Application {
-	a, _ := ctx.Value(ctxKey{}).(apps.Application)
+func ApplicationFrom(ctx context.Context) entities.Application {
+	a, _ := ctx.Value(ctxKey{}).(entities.Application)
 	return a
 }
 

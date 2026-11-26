@@ -7,8 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/apps"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/outbox"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
 )
@@ -71,7 +70,7 @@ func timePtr(t time.Time) *time.Time {
 }
 
 // SnapshotOf describes a subscription for an event or an API answer.
-func SnapshotOf(sub billing.Subscription, autopay *billing.Recurrence) SubscriptionSnapshot {
+func SnapshotOf(sub entities.Subscription, autopay *entities.Recurrence) SubscriptionSnapshot {
 	snap := SubscriptionSnapshot{
 		Status: string(sub.Status), Plan: string(sub.Plan), Period: string(sub.Period), PriceCents: int64(sub.PriceCents),
 		CustomPrice: sub.CustomPrice, CurrentPeriodEnd: timePtr(sub.CurrentPeriodEnd), TrialEndsAt: timePtr(sub.TrialEndsAt),
@@ -84,7 +83,7 @@ func SnapshotOf(sub billing.Subscription, autopay *billing.Recurrence) Subscript
 }
 
 // InvoiceSnapshotOf describes an invoice for an event or an API answer.
-func InvoiceSnapshotOf(inv billing.Invoice) *InvoiceSnapshot {
+func InvoiceSnapshotOf(inv entities.Invoice) *InvoiceSnapshot {
 	snap := &InvoiceSnapshot{ID: inv.ID, AmountCents: int64(inv.AmountCents), DueDate: inv.DueDate, Method: string(inv.Method),
 		Status: string(inv.Status), BankChargeID: inv.BankChargeID, PixCopyPaste: inv.PixCopyPaste, BoletoLine: inv.BoletoLine, BoletoURL: inv.BoletoURL,
 		Retries: inv.Retries}
@@ -95,7 +94,7 @@ func InvoiceSnapshotOf(inv billing.Invoice) *InvoiceSnapshot {
 }
 
 // autopayOf returns the live recurrence, or the last one; nil when there never was one.
-func (s *Service) autopayOf(ctx context.Context, tx pgx.Tx, subID string) (*billing.Recurrence, error) {
+func (s *Service) autopayOf(ctx context.Context, tx pgx.Tx, subID string) (*entities.Recurrence, error) {
 	r, err := s.Repo.LiveRecurrenceFor(ctx, tx, subID)
 	if errors.Is(err, store.ErrNotFound) {
 		r, err = s.Repo.LastRecurrenceFor(ctx, tx, subID)
@@ -110,7 +109,7 @@ func (s *Service) autopayOf(ctx context.Context, tx pgx.Tx, subID string) (*bill
 }
 
 // publish puts one event in the outbox, in the caller's transaction.
-func (s *Service) publish(ctx context.Context, tx pgx.Tx, a apps.Application, typ string, sub billing.Subscription, inv *billing.Invoice) error {
+func (s *Service) publish(ctx context.Context, tx pgx.Tx, a entities.Application, typ string, sub entities.Subscription, inv *entities.Invoice) error {
 	autopay, err := s.autopayOf(ctx, tx, sub.ID)
 	if err != nil {
 		return err

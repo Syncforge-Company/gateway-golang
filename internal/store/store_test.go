@@ -9,17 +9,18 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/database"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
 	"github.com/Syncforge-Company/gateway-golang/internal/testdb"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 var (
 	ctx   = context.Background()
 	st    = store.Store{}
-	now   = time.Date(2027, 3, 10, 12, 0, 0, 0, billing.Manaus)
-	cust1 = billing.Customer{Ref: "1", Name: "Cliente Um", Document: "11122233344", Email: "um@example.test"}
+	now   = time.Date(2027, 3, 10, 12, 0, 0, 0, utils.Manaus)
+	cust1 = entities.Customer{Ref: "1", Name: "Cliente Um", Document: "11122233344", Email: "um@example.test"}
 )
 
 func tx(t *testing.T, pool *pgxpool.Pool, fn func(pgx.Tx) error) {
@@ -29,9 +30,9 @@ func tx(t *testing.T, pool *pgxpool.Pool, fn func(pgx.Tx) error) {
 	}
 }
 
-func newSub(t *testing.T, pool *pgxpool.Pool, appID string, c billing.Customer) billing.Subscription {
+func newSub(t *testing.T, pool *pgxpool.Pool, appID string, c entities.Customer) entities.Subscription {
 	t.Helper()
-	s := billing.NewWithoutTrial(appID, c, "plus", now)
+	s := entities.NewWithoutTrial(appID, c, "plus", now)
 	tx(t, pool, func(tx pgx.Tx) error { return st.InsertSubscription(ctx, tx, &s) })
 	if s.ID == "" {
 		t.Fatal("InsertSubscription did not set the id")
@@ -67,7 +68,7 @@ func TestStoreScopesByApplication(t *testing.T) {
 
 	tx(t, pool, func(tx pgx.Tx) error {
 		got, err := st.GetSubscriptionForUpdate(ctx, tx, a, "1")
-		if err != nil || got.ID != s.ID || got.Customer.Email != cust1.Email || got.Status != billing.StatusTrialExpired {
+		if err != nil || got.ID != s.ID || got.Customer.Email != cust1.Email || got.Status != entities.StatusTrialExpired {
 			t.Errorf("A sees its customer: %+v, %v", got, err)
 		}
 		if _, err := st.GetSubscriptionForUpdate(ctx, tx, b, "1"); !errors.Is(err, store.ErrNotFound) {
@@ -86,7 +87,7 @@ func TestUpdateSubscriptionStaleVersionConflicts(t *testing.T) {
 	s := newSub(t, pool, a, cust1)
 
 	old := s.Version
-	if err := s.Activate(now, now, "plus", billing.PeriodMonthly, 6000); err != nil {
+	if err := s.Activate(now, now, "plus", utils.PeriodMonthly, 6000); err != nil {
 		t.Fatal(err)
 	}
 	tx(t, pool, func(tx pgx.Tx) error { return st.UpdateSubscription(ctx, tx, s, old) })
@@ -98,7 +99,7 @@ func TestUpdateSubscriptionStaleVersionConflicts(t *testing.T) {
 
 	tx(t, pool, func(tx pgx.Tx) error {
 		got, err := st.GetSubscriptionByIDForUpdate(ctx, tx, s.ID)
-		if err != nil || got.Status != billing.StatusActive || got.Version != s.Version || got.PriceCents != 6000 || got.AnchorDay != 10 {
+		if err != nil || got.Status != entities.StatusActive || got.Version != s.Version || got.PriceCents != 6000 || got.AnchorDay != 10 {
 			t.Errorf("after update: %+v %v", got, err)
 		}
 		if !got.CurrentPeriodEnd.Equal(s.CurrentPeriodEnd) {
@@ -115,16 +116,16 @@ func TestOpenInvoicesDueBefore(t *testing.T) {
 	sa := newSub(t, pool, a, cust1)
 	sb := newSub(t, pool, b, cust1)
 
-	mk := func(s billing.Subscription, due time.Time, status billing.InvoiceStatus, charge string) {
-		inv := billing.Invoice{ApplicationID: s.ApplicationID, SubscriptionID: s.ID, Plan: "plus", Period: billing.PeriodMonthly,
-			AmountCents: 6000, Method: billing.MethodPix, DueDate: due, PeriodStart: due, PeriodEnd: due.AddDate(0, 1, 0),
+	mk := func(s entities.Subscription, due time.Time, status entities.InvoiceStatus, charge string) {
+		inv := entities.Invoice{ApplicationID: s.ApplicationID, SubscriptionID: s.ID, Plan: "plus", Period: utils.PeriodMonthly,
+			AmountCents: 6000, Method: entities.MethodPix, DueDate: due, PeriodStart: due, PeriodEnd: due.AddDate(0, 1, 0),
 			Status: status, BankChargeID: charge}
 		tx(t, pool, func(tx pgx.Tx) error { return st.InsertInvoice(ctx, tx, &inv) })
 	}
-	mk(sa, now.AddDate(0, 0, -2), billing.InvoiceOpen, "c1")
-	mk(sa, now.AddDate(0, 0, 2), billing.InvoiceOpen, "c2")
-	mk(sa, now.AddDate(0, 0, -3), billing.InvoicePaid, "c3")
-	mk(sb, now.AddDate(0, 0, -2), billing.InvoiceOpen, "c4")
+	mk(sa, now.AddDate(0, 0, -2), entities.InvoiceOpen, "c1")
+	mk(sa, now.AddDate(0, 0, 2), entities.InvoiceOpen, "c2")
+	mk(sa, now.AddDate(0, 0, -3), entities.InvoicePaid, "c3")
+	mk(sb, now.AddDate(0, 0, -2), entities.InvoiceOpen, "c4")
 
 	tx(t, pool, func(tx pgx.Tx) error {
 		invs, err := st.OpenInvoicesDueBefore(ctx, tx, a, now)
@@ -144,9 +145,9 @@ func TestOneLiveRecurrencePerSubscription(t *testing.T) {
 	a := testdb.InsertApp(t, pool, "a")
 	s := newSub(t, pool, a, cust1)
 
-	rec := func() billing.Recurrence {
-		return billing.Recurrence{ApplicationID: a, SubscriptionID: s.ID, Plan: "plus", Period: billing.PeriodMonthly,
-			AmountCents: 6000, FirstDueDate: now, Status: billing.RecurrencePending, ExpiresAt: now.AddDate(0, 0, 7)}
+	rec := func() entities.Recurrence {
+		return entities.Recurrence{ApplicationID: a, SubscriptionID: s.ID, Plan: "plus", Period: utils.PeriodMonthly,
+			AmountCents: 6000, FirstDueDate: now, Status: entities.RecurrencePending, ExpiresAt: now.AddDate(0, 0, 7)}
 	}
 	first := rec()
 	tx(t, pool, func(tx pgx.Tx) error { return st.InsertRecurrence(ctx, tx, &first) })

@@ -1,6 +1,10 @@
-package billing
+package entities
 
-import "time"
+import (
+	"time"
+
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
+)
 
 // RecurrenceStatus is where a Pix Automático authorization is.
 type RecurrenceStatus string
@@ -20,9 +24,9 @@ type Recurrence struct {
 	ApplicationID    string
 	SubscriptionID   string
 	BankRecurrenceID string
-	Plan             PlanCode
-	Period           Period
-	AmountCents      Cents
+	Plan             utils.PlanCode
+	Period           utils.Period
+	AmountCents      utils.Cents
 	FirstDueDate     time.Time
 	PayFirstNow      bool // the same QR pays the first period and authorizes the next ones
 	Status           RecurrenceStatus
@@ -53,7 +57,7 @@ func (r *Recurrence) move(to RecurrenceStatus, at time.Time, from ...RecurrenceS
 			return true, nil
 		}
 	}
-	return false, ErrInvalidTransition
+	return false, utils.ErrInvalidTransition
 }
 
 // Authorize records that the customer authorized.

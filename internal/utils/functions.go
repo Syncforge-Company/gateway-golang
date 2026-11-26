@@ -1,20 +1,6 @@
-package billing
+package utils
 
-import (
-	"time"
-	_ "time/tzdata" // embeds the time zone database: no dependency on the host's
-)
-
-// Manaus is the time zone of every due date.
-var Manaus = mustLoad("America/Manaus")
-
-func mustLoad(name string) *time.Location {
-	loc, err := time.LoadLocation(name)
-	if err != nil {
-		panic(err)
-	}
-	return loc
-}
+import "time"
 
 // LocalDate returns midnight in Manaus of the day t falls on there.
 func LocalDate(t time.Time) time.Time {

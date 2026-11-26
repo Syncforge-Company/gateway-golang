@@ -1,8 +1,10 @@
-package billing
+package entities
 
 import (
 	"fmt"
 	"time"
+
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 // InvoiceStatus is where an invoice is.
@@ -39,9 +41,9 @@ type Invoice struct {
 	ID             string
 	ApplicationID  string
 	SubscriptionID string
-	Plan           PlanCode
-	Period         Period
-	AmountCents    Cents
+	Plan           utils.PlanCode
+	Period         utils.Period
+	AmountCents    utils.Cents
 	Method         Method
 	DueDate        time.Time
 	PeriodStart    time.Time
@@ -79,16 +81,16 @@ func (i *Invoice) MarkFailed(at time.Time) bool {
 }
 
 func (i Invoice) retryWindowEnd() time.Time {
-	return AddDays(LocalDate(i.DueDate), AutoRetryWindowDays)
+	return utils.AddDays(utils.LocalDate(i.DueDate), utils.AutoRetryWindowDays)
 }
 
 // NextRetryDate is the day after the failure, while retries remain and that day is
 // inside the window after the due date.
 func (i Invoice) NextRetryDate() (time.Time, bool) {
-	if i.FailedAt == nil || i.Retries >= AutoMaxRetries {
+	if i.FailedAt == nil || i.Retries >= utils.AutoMaxRetries {
 		return time.Time{}, false
 	}
-	next := AddDays(LocalDate(*i.FailedAt), 1)
+	next := utils.AddDays(utils.LocalDate(*i.FailedAt), 1)
 	if next.After(i.retryWindowEnd()) {
 		return time.Time{}, false
 	}
@@ -98,14 +100,14 @@ func (i Invoice) NextRetryDate() (time.Time, bool) {
 // CanRetry says whether a new attempt may be requested now.
 func (i Invoice) CanRetry(now time.Time) bool {
 	next, ok := i.NextRetryDate()
-	today := LocalDate(now)
+	today := utils.LocalDate(now)
 	return ok && !today.Before(next) && !today.After(i.retryWindowEnd())
 }
 
 // StartRetry records that a new attempt was requested.
 func (i *Invoice) StartRetry(now time.Time) error {
 	if !i.CanRetry(now) {
-		return ErrInvalidTransition
+		return utils.ErrInvalidTransition
 	}
 	i.Retries++
 	i.FailedAt = nil
@@ -119,5 +121,5 @@ func (i Invoice) RetriesExhausted(now time.Time) bool {
 		return false
 	}
 	_, ok := i.NextRetryDate()
-	return !ok || LocalDate(now).After(i.retryWindowEnd())
+	return !ok || utils.LocalDate(now).After(i.retryWindowEnd())
 }

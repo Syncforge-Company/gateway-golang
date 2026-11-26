@@ -7,21 +7,21 @@ import (
 	"testing"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
-	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-func (e *env) subscribeAuto(a apps.Application, ref string) app.AutopayAuthorization {
+func (e *env) subscribeAuto(a entities.Application, ref string) app.AutopayAuthorization {
 	e.t.Helper()
-	auth, err := e.svc.SubscribeAutomatic(ctx, a, app.SubscribeInput{Customer: customer(ref, "doc-"+ref), Plan: "plus", Period: billing.PeriodMonthly, Price: 6000})
+	auth, err := e.svc.SubscribeAutomatic(ctx, a, app.SubscribeInput{Customer: customer(ref, "doc-"+ref), Plan: "plus", Period: utils.PeriodMonthly, Price: 6000})
 	if err != nil {
 		e.t.Fatalf("SubscribeAutomatic: %v", err)
 	}
 	return auth
 }
 
-func (e *env) trial(a apps.Application, ref string) {
+func (e *env) trial(a entities.Application, ref string) {
 	e.t.Helper()
 	if _, err := e.svc.StartTrial(ctx, a, app.StartTrialInput{Customer: customer(ref, "doc-"+ref), Plan: "plus"}); err != nil {
 		e.t.Fatal(err)
@@ -54,12 +54,12 @@ func autoActive(t *testing.T) (*env, app.AutopayAuthorization) {
 }
 
 // scheduledInvoice runs the invoice routine on 10/03 and returns the automatic invoice.
-func scheduledInvoice(t *testing.T, e *env) billing.Invoice {
+func scheduledInvoice(t *testing.T, e *env) entities.Invoice {
 	t.Helper()
 	e.clk.Set(at(3, 10))
 	e.run("generate", e.svc.GenerateDueInvoices)
 	invs := e.sub(e.a, "1").Invoices
-	if len(invs) != 1 || invs[0].Method != billing.MethodAutomatic || invs[0].BankChargeID == "" {
+	if len(invs) != 1 || invs[0].Method != entities.MethodAutomatic || invs[0].BankChargeID == "" {
 		t.Fatalf("invoices on 10/03 = %+v", invs)
 	}
 	return invs[0]
@@ -78,7 +78,7 @@ func TestSubscribeAutomaticInTrialAuthorizeOnly(t *testing.T) {
 	}
 	e.authorize(auth)
 	s := e.sub(e.a, "1").Subscription
-	if s.Status != billing.StatusActive || !s.CurrentPeriodEnd.Equal(date(3, 15)) || s.PayMethod != billing.PayAutomatic || s.PriceCents != 6000 {
+	if s.Status != entities.StatusActive || !s.CurrentPeriodEnd.Equal(date(3, 15)) || s.PayMethod != entities.PayAutomatic || s.PriceCents != 6000 {
 		t.Fatalf("sub = %+v", s)
 	}
 	if e.count("subscription.autopay_authorized") != 1 || e.count("subscription.activated") != 1 {
@@ -92,7 +92,7 @@ func TestSubscribeAutomaticLateInTrialPaysNow(t *testing.T) {
 	e.clk.Set(at(3, 13))
 	auth := e.subscribeAuto(e.a, "1")
 	inv := auth.FirstInvoice
-	if !auth.Recurrence.PayFirstNow || inv == nil || inv.Method != billing.MethodAutomatic || !inv.DueDate.Equal(date(3, 13)) || !inv.PeriodStart.Equal(date(3, 15)) {
+	if !auth.Recurrence.PayFirstNow || inv == nil || inv.Method != entities.MethodAutomatic || !inv.DueDate.Equal(date(3, 13)) || !inv.PeriodStart.Equal(date(3, 15)) {
 		t.Fatalf("auth = %+v, first invoice = %+v", auth, inv)
 	}
 	if err := e.bank.Pay(inv.BankChargeID, at(3, 13)); err != nil {
@@ -101,7 +101,7 @@ func TestSubscribeAutomaticLateInTrialPaysNow(t *testing.T) {
 	e.verify(inv.BankChargeID)
 	e.run("verify recurrence", func(c context.Context) error { return e.svc.VerifyRecurrence(c, auth.Recurrence.BankRecurrenceID) })
 	s := e.sub(e.a, "1").Subscription
-	if s.Status != billing.StatusActive || !s.CurrentPeriodEnd.Equal(date(4, 15)) || s.PayMethod != billing.PayAutomatic {
+	if s.Status != entities.StatusActive || !s.CurrentPeriodEnd.Equal(date(4, 15)) || s.PayMethod != entities.PayAutomatic {
 		t.Fatalf("sub = %+v", s)
 	}
 	if e.count("subscription.activated") != 1 || e.count("subscription.autopay_authorized") != 1 {
@@ -118,7 +118,7 @@ func TestSubscribeAutomaticWithoutTrialPaysNow(t *testing.T) {
 	}
 	_ = e.bank.Pay(auth.FirstInvoice.BankChargeID, at(3, 10))
 	e.verify(auth.FirstInvoice.BankChargeID)
-	if s := e.sub(e.b, "1").Subscription; s.Status != billing.StatusActive || !s.CurrentPeriodEnd.Equal(date(4, 10)) {
+	if s := e.sub(e.b, "1").Subscription; s.Status != entities.StatusActive || !s.CurrentPeriodEnd.Equal(date(4, 10)) {
 		t.Fatalf("sub = %+v", s)
 	}
 }
@@ -136,7 +136,7 @@ func TestSubscribeAutomaticReturnsPendingIfExists(t *testing.T) {
 
 func TestSubscribeAutomaticWhenAuthorizedFails(t *testing.T) {
 	e, _ := autoActive(t)
-	_, err := e.svc.SubscribeAutomatic(ctx, e.a, app.SubscribeInput{Customer: customer("1", "doc-1"), Plan: "plus", Period: billing.PeriodMonthly, Price: 6000})
+	_, err := e.svc.SubscribeAutomatic(ctx, e.a, app.SubscribeInput{Customer: customer("1", "doc-1"), Plan: "plus", Period: utils.PeriodMonthly, Price: 6000})
 	if !errors.Is(err, app.ErrAlreadyAutomatic) {
 		t.Fatalf("err = %v", err)
 	}
@@ -163,7 +163,7 @@ func TestAutomaticChargeScheduledWithLead(t *testing.T) {
 	}
 	e.verify(inv.BankChargeID)
 	s := e.sub(e.a, "1").Subscription
-	if s.Status != billing.StatusActive || !s.CurrentPeriodEnd.Equal(date(4, 15)) || e.count("subscription.renewed") != 1 {
+	if s.Status != entities.StatusActive || !s.CurrentPeriodEnd.Equal(date(4, 15)) || e.count("subscription.renewed") != 1 {
 		t.Fatalf("sub = %+v outbox = %v", s, e.keys())
 	}
 }
@@ -174,7 +174,7 @@ func TestAutomaticTooLateFallsBackToInvoice(t *testing.T) {
 	e.run("generate", e.svc.GenerateDueInvoices)
 	e.run("generate again", e.svc.GenerateDueInvoices)
 	invs := e.sub(e.a, "1").Invoices
-	if len(invs) != 1 || invs[0].Method != billing.MethodPix {
+	if len(invs) != 1 || invs[0].Method != entities.MethodPix {
 		t.Fatalf("invoices = %+v", invs)
 	}
 }
@@ -182,13 +182,13 @@ func TestAutomaticTooLateFallsBackToInvoice(t *testing.T) {
 func TestUnauthorizedPeriodGoesAvulso(t *testing.T) {
 	e := newEnv(t, 0)
 	e.migrate(e.a, "1", date(4, 15))
-	auth, err := e.svc.ChangePayMethod(ctx, e.a, "1", billing.PayAutomatic)
+	auth, err := e.svc.ChangePayMethod(ctx, e.a, "1", entities.PayAutomatic)
 	if err != nil || auth == nil || !auth.Recurrence.FirstDueDate.Equal(date(4, 15)) || auth.Recurrence.PayFirstNow {
 		t.Fatalf("ChangePayMethod = %+v, %v", auth, err)
 	}
 	e.clk.Set(at(4, 10))
 	e.run("generate", e.svc.GenerateDueInvoices)
-	if invs := e.sub(e.a, "1").Invoices; len(invs) != 1 || invs[0].Method != billing.MethodPix {
+	if invs := e.sub(e.a, "1").Invoices; len(invs) != 1 || invs[0].Method != entities.MethodPix {
 		t.Fatalf("invoices = %+v", invs)
 	}
 }
@@ -209,7 +209,7 @@ func TestFailedChargeRetriesThenRecovers(t *testing.T) {
 	e.clk.Set(at(3, 15))
 	_ = e.bank.FailInsufficientFunds(inv.BankChargeID)
 	e.verify(inv.BankChargeID)
-	if s := e.sub(e.a, "1").Subscription; s.Status != billing.StatusPastDue {
+	if s := e.sub(e.a, "1").Subscription; s.Status != entities.StatusPastDue {
 		t.Fatalf("status = %s", s.Status)
 	}
 	snap := lastInvoiceEvent(e, "invoice.payment_failed")
@@ -230,7 +230,7 @@ func TestFailedChargeRetriesThenRecovers(t *testing.T) {
 	}
 	e.verify(inv.BankChargeID)
 	s := e.sub(e.a, "1").Subscription
-	if s.Status != billing.StatusActive || !s.CurrentPeriodEnd.Equal(date(4, 15)) || e.count("subscription.renewed") != 1 {
+	if s.Status != entities.StatusActive || !s.CurrentPeriodEnd.Equal(date(4, 15)) || e.count("subscription.renewed") != 1 {
 		t.Fatalf("sub = %+v outbox = %v", s, e.keys())
 	}
 }
@@ -240,7 +240,7 @@ func TestPayerCanceledChargeCountsAsFailure(t *testing.T) {
 	inv := scheduledInvoice(t, e)
 	_ = e.bank.CancelByPayer(inv.BankChargeID)
 	e.verify(inv.BankChargeID)
-	if e.sub(e.a, "1").Subscription.Status != billing.StatusPastDue || e.count("invoice.payment_failed") != 1 {
+	if e.sub(e.a, "1").Subscription.Status != entities.StatusPastDue || e.count("invoice.payment_failed") != 1 {
 		t.Fatalf("outbox = %v", e.keys())
 	}
 }
@@ -262,7 +262,7 @@ func TestRetriesExhaustedCancels(t *testing.T) {
 	e.clk.Set(at(3, 19))
 	e.run("retry exhausted", e.svc.RetryCharges)
 	v := e.sub(e.a, "1")
-	if v.Subscription.Status != billing.StatusCanceled || e.count("subscription.canceled") != 1 || v.Invoices[0].Status != billing.InvoiceCanceled {
+	if v.Subscription.Status != entities.StatusCanceled || e.count("subscription.canceled") != 1 || v.Invoices[0].Status != entities.InvoiceCanceled {
 		t.Fatalf("sub = %s, invoice = %s, outbox = %v", v.Subscription.Status, v.Invoices[0].Status, e.keys())
 	}
 	if r, _ := e.bank.GetRecurrence(ctx, auth.Recurrence.BankRecurrenceID); r.Status != bank.RecurrenceCanceled {
@@ -294,7 +294,7 @@ func TestRevokeWhilePastDueCancels(t *testing.T) {
 	_ = e.bank.Revoke(auth.Recurrence.BankRecurrenceID)
 	e.run("verify", func(c context.Context) error { return e.svc.VerifyRecurrence(c, auth.Recurrence.BankRecurrenceID) })
 	v := e.sub(e.a, "1")
-	if v.Subscription.Status != billing.StatusCanceled || v.Invoices[0].Status != billing.InvoiceCanceled || e.count("subscription.canceled") != 1 {
+	if v.Subscription.Status != entities.StatusCanceled || v.Invoices[0].Status != entities.InvoiceCanceled || e.count("subscription.canceled") != 1 {
 		t.Fatalf("sub = %s invoice = %s outbox = %v", v.Subscription.Status, v.Invoices[0].Status, e.keys())
 	}
 }
@@ -302,8 +302,8 @@ func TestRevokeWhilePastDueCancels(t *testing.T) {
 func TestCustomPriceCancelsOldRecurrenceBeforeNew(t *testing.T) {
 	e, old := autoActive(t)
 	e.clk.Set(at(3, 6))
-	auth, err := e.svc.SetCustomPrice(ctx, e.a, "1", 4500, billing.PeriodMonthly)
-	if err != nil || auth == nil || auth.Recurrence.AmountCents != 4500 || auth.Recurrence.Status != billing.RecurrencePending || !auth.Recurrence.FirstDueDate.Equal(date(3, 15)) {
+	auth, err := e.svc.SetCustomPrice(ctx, e.a, "1", 4500, utils.PeriodMonthly)
+	if err != nil || auth == nil || auth.Recurrence.AmountCents != 4500 || auth.Recurrence.Status != entities.RecurrencePending || !auth.Recurrence.FirstDueDate.Equal(date(3, 15)) {
 		t.Fatalf("SetCustomPrice = %+v, %v", auth, err)
 	}
 	if r, _ := e.bank.GetRecurrence(ctx, old.Recurrence.BankRecurrenceID); r.Status != bank.RecurrenceCanceled {
@@ -312,7 +312,7 @@ func TestCustomPriceCancelsOldRecurrenceBeforeNew(t *testing.T) {
 	e.clk.Set(at(3, 10))
 	e.run("generate", e.svc.GenerateDueInvoices)
 	invs := e.sub(e.a, "1").Invoices
-	if len(invs) != 1 || invs[0].Method != billing.MethodPix || invs[0].AmountCents != 4500 {
+	if len(invs) != 1 || invs[0].Method != entities.MethodPix || invs[0].AmountCents != 4500 {
 		t.Fatalf("invoices = %+v", invs)
 	}
 	for _, r := range e.outbox() {
@@ -324,19 +324,19 @@ func TestCustomPriceCancelsOldRecurrenceBeforeNew(t *testing.T) {
 
 func TestChangePayMethodToInvoice(t *testing.T) {
 	e, auth := autoActive(t)
-	got, err := e.svc.ChangePayMethod(ctx, e.a, "1", billing.PayInvoice)
+	got, err := e.svc.ChangePayMethod(ctx, e.a, "1", entities.PayInvoice)
 	if err != nil || got != nil {
 		t.Fatalf("ChangePayMethod = %+v, %v", got, err)
 	}
 	if r, _ := e.bank.GetRecurrence(ctx, auth.Recurrence.BankRecurrenceID); r.Status != bank.RecurrenceCanceled {
 		t.Fatalf("bank recurrence = %s", r.Status)
 	}
-	if s := e.sub(e.a, "1").Subscription; s.PayMethod != billing.PayInvoice || e.count("subscription.payment_method_changed") != 1 {
+	if s := e.sub(e.a, "1").Subscription; s.PayMethod != entities.PayInvoice || e.count("subscription.payment_method_changed") != 1 {
 		t.Fatalf("sub = %+v outbox = %v", s, e.keys())
 	}
 	e.clk.Set(at(3, 10))
 	e.run("generate", e.svc.GenerateDueInvoices)
-	if invs := e.sub(e.a, "1").Invoices; len(invs) != 1 || invs[0].Method != billing.MethodPix {
+	if invs := e.sub(e.a, "1").Invoices; len(invs) != 1 || invs[0].Method != entities.MethodPix {
 		t.Fatalf("invoices = %+v", invs)
 	}
 }
@@ -344,7 +344,7 @@ func TestChangePayMethodToInvoice(t *testing.T) {
 func TestChangePayMethodRequiresActive(t *testing.T) {
 	e := newEnv(t, 0)
 	e.trial(e.a, "1")
-	if _, err := e.svc.ChangePayMethod(ctx, e.a, "1", billing.PayAutomatic); !errors.Is(err, billing.ErrInvalidTransition) {
+	if _, err := e.svc.ChangePayMethod(ctx, e.a, "1", entities.PayAutomatic); !errors.Is(err, utils.ErrInvalidTransition) {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -362,10 +362,10 @@ func TestExpiredAuthorizationDeclines(t *testing.T) {
 	e.clk.Set(at(3, 20))
 	e.run("expire", e.svc.ExpireAuthorizations)
 	v := e.sub(e.a, "1")
-	if v.Autopay == nil || v.Autopay.Status != billing.RecurrenceDeclined || e.count("subscription.autopay_declined") != 1 {
+	if v.Autopay == nil || v.Autopay.Status != entities.RecurrenceDeclined || e.count("subscription.autopay_declined") != 1 {
 		t.Fatalf("autopay = %+v outbox = %v", v.Autopay, e.keys())
 	}
-	if len(v.Invoices) != 1 || v.Invoices[0].ID != auth.FirstInvoice.ID || v.Invoices[0].Status != billing.InvoiceCanceled {
+	if len(v.Invoices) != 1 || v.Invoices[0].ID != auth.FirstInvoice.ID || v.Invoices[0].Status != entities.InvoiceCanceled {
 		t.Fatalf("first invoice = %+v", v.Invoices)
 	}
 }
@@ -378,7 +378,7 @@ func TestOverdueJobsSkipAutomaticInvoices(t *testing.T) {
 	e.verify(inv.BankChargeID)
 	e.clk.Set(at(3, 19))
 	e.run("cancel overdue", e.svc.CancelOverdue)
-	if s := e.sub(e.a, "1").Subscription; s.Status != billing.StatusPastDue {
+	if s := e.sub(e.a, "1").Subscription; s.Status != entities.StatusPastDue {
 		t.Fatalf("the grace canceled an automatic subscription: %s", s.Status)
 	}
 }
@@ -391,7 +391,7 @@ func TestRequestCancelCancelsRecurrence(t *testing.T) {
 	if r, _ := e.bank.GetRecurrence(ctx, auth.Recurrence.BankRecurrenceID); r.Status != bank.RecurrenceCanceled {
 		t.Fatalf("bank recurrence = %s", r.Status)
 	}
-	if v := e.sub(e.a, "1"); v.Autopay == nil || v.Autopay.Status != billing.RecurrenceCanceled {
+	if v := e.sub(e.a, "1"); v.Autopay == nil || v.Autopay.Status != entities.RecurrenceCanceled {
 		t.Fatalf("autopay = %+v", v.Autopay)
 	}
 }
@@ -405,8 +405,8 @@ func TestSubscribeAutomaticWhenPastDueFails(t *testing.T) {
 	e.run("generate", e.svc.GenerateDueInvoices)
 	e.clk.Set(at(4, 11))
 	e.run("overdue", e.svc.MarkOverdue)
-	_, err := e.svc.SubscribeAutomatic(ctx, e.a, app.SubscribeInput{Customer: customer("1", "doc-1"), Plan: "plus", Period: billing.PeriodMonthly, Price: 6000})
-	if !errors.Is(err, billing.ErrInvalidTransition) {
+	_, err := e.svc.SubscribeAutomatic(ctx, e.a, app.SubscribeInput{Customer: customer("1", "doc-1"), Plan: "plus", Period: utils.PeriodMonthly, Price: 6000})
+	if !errors.Is(err, utils.ErrInvalidTransition) {
 		t.Fatalf("err = %v", err)
 	}
 	if n := len(e.sub(e.a, "1").Invoices); n != 1 {

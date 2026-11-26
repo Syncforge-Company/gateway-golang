@@ -7,13 +7,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/apps"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 // GetSubscription returns the customer's subscription, invoices and Pix Automático.
-func (s *Service) GetSubscription(ctx context.Context, a apps.Application, customerRef string) (SubscriptionView, error) {
+func (s *Service) GetSubscription(ctx context.Context, a entities.Application, customerRef string) (SubscriptionView, error) {
 	var v SubscriptionView
 	err := s.tx(ctx, func(tx pgx.Tx) error {
 		sub, err := s.loadForApp(ctx, tx, a, customerRef)
@@ -35,7 +35,7 @@ func (s *Service) GetSubscription(ctx context.Context, a apps.Application, custo
 }
 
 // RequestCancel ends the subscription at the end of the paid period.
-func (s *Service) RequestCancel(ctx context.Context, a apps.Application, customerRef string) error {
+func (s *Service) RequestCancel(ctx context.Context, a entities.Application, customerRef string) error {
 	return s.tx(ctx, func(tx pgx.Tx) error {
 		sub, err := s.loadForApp(ctx, tx, a, customerRef)
 		if err != nil {
@@ -58,7 +58,7 @@ func (s *Service) RequestCancel(ctx context.Context, a apps.Application, custome
 // SetCustomPrice sets a special price that holds on every renewal. On Pix Automático
 // the authorized amount is fixed, so the customer must authorize the new one: the
 // returned authorization carries the QR (nil when the subscription is not automatic).
-func (s *Service) SetCustomPrice(ctx context.Context, a apps.Application, customerRef string, price billing.Cents, period billing.Period) (*AutopayAuthorization, error) {
+func (s *Service) SetCustomPrice(ctx context.Context, a entities.Application, customerRef string, price utils.Cents, period utils.Period) (*AutopayAuthorization, error) {
 	var auth *AutopayAuthorization
 	err := s.tx(ctx, func(tx pgx.Tx) error {
 		sub, err := s.loadForApp(ctx, tx, a, customerRef)
@@ -82,20 +82,20 @@ func (s *Service) SetCustomPrice(ctx context.Context, a apps.Application, custom
 // MigrateInput brings a customer who already pays outside the gateway: an active
 // subscription, no trial, nothing charged until NextDueDate.
 type MigrateInput struct {
-	Customer    billing.Customer
-	Plan        billing.PlanCode
-	Period      billing.Period
-	Price       billing.Cents
+	Customer    entities.Customer
+	Plan        utils.PlanCode
+	Period      utils.Period
+	Price       utils.Cents
 	Custom      bool
 	NextDueDate time.Time
 }
 
 // Migrate creates the active subscription of an existing customer.
-func (s *Service) Migrate(ctx context.Context, a apps.Application, in MigrateInput) error {
-	due := billing.LocalDate(in.NextDueDate)
-	sub := billing.Subscription{
+func (s *Service) Migrate(ctx context.Context, a entities.Application, in MigrateInput) error {
+	due := utils.LocalDate(in.NextDueDate)
+	sub := entities.Subscription{
 		ApplicationID: a.ID, Customer: in.Customer, Plan: in.Plan, Period: in.Period, PriceCents: in.Price,
-		CustomPrice: in.Custom, Status: billing.StatusActive, PayMethod: billing.PayInvoice,
+		CustomPrice: in.Custom, Status: entities.StatusActive, PayMethod: entities.PayInvoice,
 		CurrentPeriodEnd: due, AnchorDay: due.Day(), Version: 1,
 	}
 	return s.tx(ctx, func(tx pgx.Tx) error {

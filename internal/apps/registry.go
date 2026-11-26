@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/crypto/secretbox"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 )
 
 var (
@@ -38,24 +39,24 @@ type Patch struct {
 	ReplyTo            *string
 	PanelURL           *string
 	InvoiceDescription *string
-	Overrides          *PolicyOverrides
+	Overrides          *entities.PolicyOverrides
 }
 
 const appColumns = `id, slug, name, events_url, sender_name, reply_to, panel_url, invoice_description, policy, active`
 
-func scanApp(row pgx.Row) (Application, error) {
-	var a Application
+func scanApp(row pgx.Row) (entities.Application, error) {
+	var a entities.Application
 	var policy []byte
 	err := row.Scan(&a.ID, &a.Slug, &a.Name, &a.EventsURL, &a.SenderName, &a.ReplyTo, &a.PanelURL,
 		&a.InvoiceDescription, &policy, &a.Active)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Application{}, ErrNotFound
+		return entities.Application{}, ErrNotFound
 	}
 	if err != nil {
-		return Application{}, err
+		return entities.Application{}, err
 	}
 	if err := json.Unmarshal(policy, &a.Overrides); err != nil {
-		return Application{}, fmt.Errorf("apps: política inválida no banco: %w", err)
+		return entities.Application{}, fmt.Errorf("apps: política inválida no banco: %w", err)
 	}
 	return a, nil
 }
@@ -71,21 +72,21 @@ func newSecret() (string, error) {
 }
 
 // Create registers an application and returns its secret, which is shown only now.
-func (r *Registry) Create(ctx context.Context, n NewApplication) (Application, string, error) {
+func (r *Registry) Create(ctx context.Context, n entities.NewApplication) (entities.Application, string, error) {
 	if err := n.Validate(r.Env); err != nil {
-		return Application{}, "", err
+		return entities.Application{}, "", err
 	}
 	secret, err := newSecret()
 	if err != nil {
-		return Application{}, "", err
+		return entities.Application{}, "", err
 	}
 	sealed, err := secretbox.Seal(r.Key, []byte(secret))
 	if err != nil {
-		return Application{}, "", err
+		return entities.Application{}, "", err
 	}
 	policy, err := json.Marshal(n.Overrides)
 	if err != nil {
-		return Application{}, "", err
+		return entities.Application{}, "", err
 	}
 	app, err := scanApp(r.Pool.QueryRow(ctx, `
 		INSERT INTO applications (slug, name, secret_sealed, events_url, sender_name, reply_to, panel_url, invoice_description, policy)
@@ -93,22 +94,22 @@ func (r *Registry) Create(ctx context.Context, n NewApplication) (Application, s
 		n.Slug, n.Name, sealed, n.EventsURL, n.SenderName, n.ReplyTo, n.PanelURL, n.InvoiceDescription, policy))
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-		return Application{}, "", ErrSlugTaken
+		return entities.Application{}, "", ErrSlugTaken
 	}
 	if err != nil {
-		return Application{}, "", fmt.Errorf("apps: criar: %w", err)
+		return entities.Application{}, "", fmt.Errorf("apps: criar: %w", err)
 	}
 	return app, secret, nil
 }
 
 // List returns every application, never with the secret.
-func (r *Registry) List(ctx context.Context) ([]Application, error) {
+func (r *Registry) List(ctx context.Context) ([]entities.Application, error) {
 	rows, err := r.Pool.Query(ctx, `SELECT `+appColumns+` FROM applications ORDER BY slug`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []Application
+	var out []entities.Application
 	for rows.Next() {
 		a, err := scanApp(rows)
 		if err != nil {
@@ -120,12 +121,12 @@ func (r *Registry) List(ctx context.Context) ([]Application, error) {
 }
 
 // BySlug finds an application by slug.
-func (r *Registry) BySlug(ctx context.Context, slug string) (Application, error) {
+func (r *Registry) BySlug(ctx context.Context, slug string) (entities.Application, error) {
 	return scanApp(r.Pool.QueryRow(ctx, `SELECT `+appColumns+` FROM applications WHERE slug = $1`, slug))
 }
 
 // ByID finds an application by id.
-func (r *Registry) ByID(ctx context.Context, id string) (Application, error) {
+func (r *Registry) ByID(ctx context.Context, id string) (entities.Application, error) {
 	return scanApp(r.Pool.QueryRow(ctx, `SELECT `+appColumns+` FROM applications WHERE id = $1`, id))
 }
 
@@ -163,12 +164,12 @@ func (r *Registry) RotateSecret(ctx context.Context, slug string) (string, error
 }
 
 // Update applies the patch, validating the result as a whole.
-func (r *Registry) Update(ctx context.Context, slug string, p Patch) (Application, error) {
+func (r *Registry) Update(ctx context.Context, slug string, p Patch) (entities.Application, error) {
 	cur, err := r.BySlug(ctx, slug)
 	if err != nil {
-		return Application{}, err
+		return entities.Application{}, err
 	}
-	n := NewApplication{Slug: cur.Slug, Name: cur.Name, EventsURL: cur.EventsURL, SenderName: cur.SenderName,
+	n := entities.NewApplication{Slug: cur.Slug, Name: cur.Name, EventsURL: cur.EventsURL, SenderName: cur.SenderName,
 		ReplyTo: cur.ReplyTo, PanelURL: cur.PanelURL, InvoiceDescription: cur.InvoiceDescription, Overrides: cur.Overrides}
 	set := func(dst *string, src *string) {
 		if src != nil {
@@ -185,11 +186,11 @@ func (r *Registry) Update(ctx context.Context, slug string, p Patch) (Applicatio
 		n.Overrides = mergeOverrides(n.Overrides, *p.Overrides)
 	}
 	if err := n.Validate(r.Env); err != nil {
-		return Application{}, err
+		return entities.Application{}, err
 	}
 	policy, err := json.Marshal(n.Overrides)
 	if err != nil {
-		return Application{}, err
+		return entities.Application{}, err
 	}
 	return scanApp(r.Pool.QueryRow(ctx, `
 		UPDATE applications SET name=$2, events_url=$3, sender_name=$4, reply_to=$5, panel_url=$6,
@@ -198,7 +199,7 @@ func (r *Registry) Update(ctx context.Context, slug string, p Patch) (Applicatio
 		slug, n.Name, n.EventsURL, n.SenderName, n.ReplyTo, n.PanelURL, n.InvoiceDescription, policy))
 }
 
-func mergeOverrides(cur, p PolicyOverrides) PolicyOverrides {
+func mergeOverrides(cur, p entities.PolicyOverrides) entities.PolicyOverrides {
 	if p.TrialDays != nil {
 		cur.TrialDays = p.TrialDays
 	}

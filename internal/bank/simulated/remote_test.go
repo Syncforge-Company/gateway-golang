@@ -6,7 +6,8 @@ import (
 	"testing"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/bank"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 func TestClientTalksToHandler(t *testing.T) {
@@ -15,7 +16,7 @@ func TestClientTalksToHandler(t *testing.T) {
 	defer srv.Close()
 	var p bank.Provider = &Client{BaseURL: srv.URL}
 
-	c, err := p.CreateCharge(ctx, bank.ChargeRequest{InvoiceID: "inv-1", Amount: 6000, DueDate: day(3, 5), Method: billing.MethodBoleto, Payer: payer})
+	c, err := p.CreateCharge(ctx, bank.ChargeRequest{InvoiceID: "inv-1", Amount: 6000, DueDate: day(3, 5), Method: entities.MethodBoleto, Payer: payer})
 	if err != nil || c.Status != bank.ChargePending || c.BoletoLine == "" {
 		t.Fatalf("CreateCharge = %+v, %v", c, err)
 	}
@@ -28,7 +29,7 @@ func TestClientTalksToHandler(t *testing.T) {
 		t.Fatalf("unknown charge err = %v", err)
 	}
 
-	r, err := p.CreateRecurrence(ctx, bank.RecurrenceRequest{RecurrenceID: "rec-x", Amount: 6000, Period: billing.PeriodMonthly, FirstDueDate: day(3, 15)})
+	r, err := p.CreateRecurrence(ctx, bank.RecurrenceRequest{RecurrenceID: "rec-x", Amount: 6000, Period: utils.PeriodMonthly, FirstDueDate: day(3, 15)})
 	if err != nil || r.Status != bank.RecurrencePending || r.AuthorizationQR == "" {
 		t.Fatalf("CreateRecurrence = %+v, %v", r, err)
 	}

@@ -14,12 +14,13 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/crypto/hmacsig"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 )
 
 // Apps is what delivery needs from the registry.
 type Apps interface {
-	ByID(ctx context.Context, id string) (apps.Application, error)
+	ByID(ctx context.Context, id string) (entities.Application, error)
 	Secret(ctx context.Context, appID string) ([]byte, error)
 }
 

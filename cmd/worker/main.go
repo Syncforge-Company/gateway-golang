@@ -13,14 +13,15 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
 	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/config"
 	"github.com/Syncforge-Company/gateway-golang/internal/database"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/logging"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 	"github.com/Syncforge-Company/gateway-golang/internal/notify"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 	"github.com/Syncforge-Company/gateway-golang/internal/webhooks"
 	"github.com/Syncforge-Company/gateway-golang/internal/worker"
 )
@@ -38,8 +39,8 @@ func main() {
 	if err != nil {
 		fail("configuração inválida", err)
 	}
-	defaults := billing.Policy(cfg.Policy)
-	if err := apps.ValidatePolicy(defaults); err != nil {
+	defaults := utils.Policy(cfg.Policy)
+	if err := entities.ValidatePolicy(defaults); err != nil {
 		fail("política padrão inválida", err)
 	}
 	pool, err := database.Open(ctx, cfg.DatabaseURL)

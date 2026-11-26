@@ -18,14 +18,15 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
 	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/config"
 	"github.com/Syncforge-Company/gateway-golang/internal/database"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/httpapi"
 	"github.com/Syncforge-Company/gateway-golang/internal/logging"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/outbox"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 func main() {
@@ -44,8 +45,8 @@ func main() {
 		logger.Error("configuração inválida (copie .env.example para .env e rode make up)", "err", err)
 		os.Exit(1)
 	}
-	defaults := billing.Policy(cfg.Policy)
-	if err := apps.ValidatePolicy(defaults); err != nil {
+	defaults := utils.Policy(cfg.Policy)
+	if err := entities.ValidatePolicy(defaults); err != nil {
 		logger.Error("política padrão inválida", "err", err)
 		os.Exit(1)
 	}

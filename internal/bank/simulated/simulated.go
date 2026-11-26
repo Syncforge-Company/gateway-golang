@@ -12,8 +12,9 @@ import (
 	"time"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/bank"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 // Notice is what the bank's webhook would say: "something changed on this charge or
@@ -73,11 +74,11 @@ func (b *Bank) send(notices ...Notice) {
 	}
 }
 
-func (b *Bank) newCharge(invoiceID string, amount billing.Cents, due time.Time, method billing.Method) *simCharge {
+func (b *Bank) newCharge(invoiceID string, amount utils.Cents, due time.Time, method entities.Method) *simCharge {
 	id := b.nextID("ch")
 	c := &simCharge{Charge: bank.Charge{ID: id, Status: bank.ChargePending, Amount: amount,
 		PixCopyPaste: "SIMULADO-PIX-" + id}, invoiceID: invoiceID, dueDate: due}
-	if method == billing.MethodBoleto {
+	if method == entities.MethodBoleto {
 		c.BoletoLine = "00190.00009 SIMULADO " + id
 		c.BoletoURL = "https://banco.simulado/boletos/" + id
 	}
@@ -129,10 +130,10 @@ func (b *Bank) CreateRecurrence(_ context.Context, req bank.RecurrenceRequest) (
 	id := b.nextID("rec")
 	r := &simRecurrence{ourID: req.RecurrenceID, Recurrence: bank.Recurrence{
 		ID: id, Status: bank.RecurrencePending, AuthorizationQR: "SIMULADO-AUT-" + id,
-		ExpiresAt: b.clk.Now().AddDate(0, 0, billing.AutoAuthorizationValidDays),
+		ExpiresAt: b.clk.Now().AddDate(0, 0, utils.AutoAuthorizationValidDays),
 	}}
 	if req.PayFirstNow {
-		c := b.newCharge("", req.Amount, billing.LocalDate(b.clk.Now()), billing.MethodPix)
+		c := b.newCharge("", req.Amount, utils.LocalDate(b.clk.Now()), entities.MethodPix)
 		c.recurrenceID, c.first = id, true
 		r.FirstChargeID = c.ID
 	}
@@ -200,11 +201,11 @@ func (b *Bank) ScheduleCharge(_ context.Context, req bank.ScheduleRequest) (bank
 	if r.Status != bank.RecurrenceAuthorized {
 		return bank.Charge{}, bank.ErrNotAuthorized
 	}
-	days := billing.DaysBetween(b.clk.Now(), req.DueDate)
-	if days < billing.AutoLeadMinDays || days > billing.AutoLeadMaxDays {
+	days := utils.DaysBetween(b.clk.Now(), req.DueDate)
+	if days < utils.AutoLeadMinDays || days > utils.AutoLeadMaxDays {
 		return bank.Charge{}, bank.ErrOutsideWindow
 	}
-	c := b.newCharge(req.InvoiceID, req.Amount, billing.LocalDate(req.DueDate), billing.MethodAutomatic)
+	c := b.newCharge(req.InvoiceID, req.Amount, utils.LocalDate(req.DueDate), entities.MethodAutomatic)
 	c.recurrenceID = r.ID
 	c.PixCopyPaste = ""
 	b.byInvoice[req.InvoiceID] = c.ID
@@ -220,10 +221,10 @@ func (b *Bank) RetryCharge(_ context.Context, chargeID string) error {
 	if !ok {
 		return bank.ErrNotFound
 	}
-	today := billing.LocalDate(b.clk.Now())
-	windowEnd := billing.AddDays(c.dueDate, billing.AutoRetryWindowDays)
-	if c.Status != bank.ChargeFailed || c.retries >= billing.AutoMaxRetries ||
-		!today.After(billing.LocalDate(c.failedAt)) || today.After(windowEnd) {
+	today := utils.LocalDate(b.clk.Now())
+	windowEnd := utils.AddDays(c.dueDate, utils.AutoRetryWindowDays)
+	if c.Status != bank.ChargeFailed || c.retries >= utils.AutoMaxRetries ||
+		!today.After(utils.LocalDate(c.failedAt)) || today.After(windowEnd) {
 		return bank.ErrRetryNotAllowed
 	}
 	c.retries++

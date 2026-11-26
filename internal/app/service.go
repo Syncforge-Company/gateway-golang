@@ -14,12 +14,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/database"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 var (
@@ -41,40 +41,40 @@ var (
 // Repo is what the use cases need from the database (declared here, where it is used;
 // store.Store satisfies it).
 type Repo interface {
-	InsertSubscription(ctx context.Context, tx pgx.Tx, s *billing.Subscription) error
-	GetSubscriptionForUpdate(ctx context.Context, tx pgx.Tx, appID, customerRef string) (billing.Subscription, error)
-	GetSubscriptionByIDForUpdate(ctx context.Context, tx pgx.Tx, id string) (billing.Subscription, error)
-	UpdateSubscription(ctx context.Context, tx pgx.Tx, s billing.Subscription, oldVersion int64) error
+	InsertSubscription(ctx context.Context, tx pgx.Tx, s *entities.Subscription) error
+	GetSubscriptionForUpdate(ctx context.Context, tx pgx.Tx, appID, customerRef string) (entities.Subscription, error)
+	GetSubscriptionByIDForUpdate(ctx context.Context, tx pgx.Tx, id string) (entities.Subscription, error)
+	UpdateSubscription(ctx context.Context, tx pgx.Tx, s entities.Subscription, oldVersion int64) error
 	ClaimTrialDocument(ctx context.Context, tx pgx.Tx, appID, document, customerRef string) error
-	TrialsEndingBefore(ctx context.Context, tx pgx.Tx, appID string, t time.Time) ([]billing.Subscription, error)
-	ActiveDueWithin(ctx context.Context, tx pgx.Tx, appID string, t time.Time) ([]billing.Subscription, error)
-	PastDueBefore(ctx context.Context, tx pgx.Tx, appID string, t time.Time) ([]billing.Subscription, error)
-	EndingPeriodsBefore(ctx context.Context, tx pgx.Tx, appID string, t time.Time) ([]billing.Subscription, error)
+	TrialsEndingBefore(ctx context.Context, tx pgx.Tx, appID string, t time.Time) ([]entities.Subscription, error)
+	ActiveDueWithin(ctx context.Context, tx pgx.Tx, appID string, t time.Time) ([]entities.Subscription, error)
+	PastDueBefore(ctx context.Context, tx pgx.Tx, appID string, t time.Time) ([]entities.Subscription, error)
+	EndingPeriodsBefore(ctx context.Context, tx pgx.Tx, appID string, t time.Time) ([]entities.Subscription, error)
 	MarkReminderSent(ctx context.Context, tx pgx.Tx, subID, kind string, day time.Time) (bool, error)
 
-	InsertInvoice(ctx context.Context, tx pgx.Tx, inv *billing.Invoice) error
-	UpdateInvoice(ctx context.Context, tx pgx.Tx, inv billing.Invoice) error
-	GetInvoiceByChargeForUpdate(ctx context.Context, tx pgx.Tx, chargeID string) (billing.Invoice, error)
-	GetInvoiceForUpdate(ctx context.Context, tx pgx.Tx, id string) (billing.Invoice, error)
-	OpenInvoiceFor(ctx context.Context, tx pgx.Tx, subID string) (billing.Invoice, error)
-	InvoicesFor(ctx context.Context, tx pgx.Tx, appID, subID string) ([]billing.Invoice, error)
-	OpenInvoicesDueBefore(ctx context.Context, tx pgx.Tx, appID string, t time.Time) ([]billing.Invoice, error)
-	FailedAutomaticInvoices(ctx context.Context, tx pgx.Tx, appID string) ([]billing.Invoice, error)
-	OpenInvoices(ctx context.Context, tx pgx.Tx) ([]billing.Invoice, error)
+	InsertInvoice(ctx context.Context, tx pgx.Tx, inv *entities.Invoice) error
+	UpdateInvoice(ctx context.Context, tx pgx.Tx, inv entities.Invoice) error
+	GetInvoiceByChargeForUpdate(ctx context.Context, tx pgx.Tx, chargeID string) (entities.Invoice, error)
+	GetInvoiceForUpdate(ctx context.Context, tx pgx.Tx, id string) (entities.Invoice, error)
+	OpenInvoiceFor(ctx context.Context, tx pgx.Tx, subID string) (entities.Invoice, error)
+	InvoicesFor(ctx context.Context, tx pgx.Tx, appID, subID string) ([]entities.Invoice, error)
+	OpenInvoicesDueBefore(ctx context.Context, tx pgx.Tx, appID string, t time.Time) ([]entities.Invoice, error)
+	FailedAutomaticInvoices(ctx context.Context, tx pgx.Tx, appID string) ([]entities.Invoice, error)
+	OpenInvoices(ctx context.Context, tx pgx.Tx) ([]entities.Invoice, error)
 
-	InsertRecurrence(ctx context.Context, tx pgx.Tx, r *billing.Recurrence) error
-	UpdateRecurrence(ctx context.Context, tx pgx.Tx, r billing.Recurrence) error
-	LiveRecurrenceFor(ctx context.Context, tx pgx.Tx, subID string) (billing.Recurrence, error)
-	LastRecurrenceFor(ctx context.Context, tx pgx.Tx, subID string) (billing.Recurrence, error)
-	GetRecurrenceByBankIDForUpdate(ctx context.Context, tx pgx.Tx, bankID string) (billing.Recurrence, error)
-	PendingRecurrencesExpiredBefore(ctx context.Context, tx pgx.Tx, appID string, t time.Time) ([]billing.Recurrence, error)
-	LiveRecurrences(ctx context.Context, tx pgx.Tx) ([]billing.Recurrence, error)
+	InsertRecurrence(ctx context.Context, tx pgx.Tx, r *entities.Recurrence) error
+	UpdateRecurrence(ctx context.Context, tx pgx.Tx, r entities.Recurrence) error
+	LiveRecurrenceFor(ctx context.Context, tx pgx.Tx, subID string) (entities.Recurrence, error)
+	LastRecurrenceFor(ctx context.Context, tx pgx.Tx, subID string) (entities.Recurrence, error)
+	GetRecurrenceByBankIDForUpdate(ctx context.Context, tx pgx.Tx, bankID string) (entities.Recurrence, error)
+	PendingRecurrencesExpiredBefore(ctx context.Context, tx pgx.Tx, appID string, t time.Time) ([]entities.Recurrence, error)
+	LiveRecurrences(ctx context.Context, tx pgx.Tx) ([]entities.Recurrence, error)
 }
 
 // Apps is what the use cases need from the application registry.
 type Apps interface {
-	ByID(ctx context.Context, id string) (apps.Application, error)
-	List(ctx context.Context) ([]apps.Application, error)
+	ByID(ctx context.Context, id string) (entities.Application, error)
+	List(ctx context.Context) ([]entities.Application, error)
 }
 
 // Service holds the use cases. Each subscription's policy is application.Policy(Defaults).
@@ -84,24 +84,24 @@ type Service struct {
 	Apps     Apps
 	Bank     bank.Provider
 	Clock    clock.Clock
-	Defaults billing.Policy
+	Defaults utils.Policy
 }
 
 // AutopayAuthorization is what the application shows the customer to authorize Pix
 // Automático: the QR, until when it is valid, and the first invoice when the same QR
 // also pays the first period.
 type AutopayAuthorization struct {
-	Recurrence   billing.Recurrence
+	Recurrence   entities.Recurrence
 	QR           string
 	ExpiresAt    time.Time
-	FirstInvoice *billing.Invoice
+	FirstInvoice *entities.Invoice
 }
 
 // SubscriptionView is everything an application may read about one customer.
 type SubscriptionView struct {
-	Subscription billing.Subscription
-	Invoices     []billing.Invoice
-	Autopay      *billing.Recurrence // the live recurrence, or the last one; nil if there never was one
+	Subscription entities.Subscription
+	Invoices     []entities.Invoice
+	Autopay      *entities.Recurrence // the live recurrence, or the last one; nil if there never was one
 }
 
 func (s *Service) now() time.Time { return s.Clock.Now() }
@@ -110,7 +110,7 @@ func (s *Service) tx(ctx context.Context, fn func(pgx.Tx) error) error {
 	return database.WithTx(ctx, s.Pool, fn)
 }
 
-func (s *Service) policy(a apps.Application) billing.Policy { return a.Policy(s.Defaults) }
+func (s *Service) policy(a entities.Application) utils.Policy { return a.Policy(s.Defaults) }
 
 func notFound(err error) error {
 	if errors.Is(err, store.ErrNotFound) {
@@ -120,7 +120,7 @@ func notFound(err error) error {
 }
 
 // save writes the subscription if nobody changed it since old.
-func (s *Service) save(ctx context.Context, tx pgx.Tx, sub billing.Subscription, old int64) error {
+func (s *Service) save(ctx context.Context, tx pgx.Tx, sub entities.Subscription, old int64) error {
 	if sub.Version == old {
 		return nil
 	}
@@ -128,7 +128,7 @@ func (s *Service) save(ctx context.Context, tx pgx.Tx, sub billing.Subscription,
 }
 
 // loadForApp locks the customer's subscription in the application of the call.
-func (s *Service) loadForApp(ctx context.Context, tx pgx.Tx, a apps.Application, ref string) (billing.Subscription, error) {
+func (s *Service) loadForApp(ctx context.Context, tx pgx.Tx, a entities.Application, ref string) (entities.Subscription, error) {
 	sub, err := s.Repo.GetSubscriptionForUpdate(ctx, tx, a.ID, ref)
 	return sub, notFound(err)
 }
@@ -144,7 +144,7 @@ func newUUID() string {
 
 // eachApp runs fn for every application and joins the errors, so one application's
 // failure does not stop the others.
-func (s *Service) eachApp(ctx context.Context, fn func(apps.Application, billing.Policy) error) error {
+func (s *Service) eachApp(ctx context.Context, fn func(entities.Application, utils.Policy) error) error {
 	all, err := s.Apps.List(ctx)
 	if err != nil {
 		return err
@@ -159,7 +159,7 @@ func (s *Service) eachApp(ctx context.Context, fn func(apps.Application, billing
 }
 
 // chargeOf rebuilds what the customer pays with from a stored invoice.
-func chargeOf(inv billing.Invoice) bank.Charge {
+func chargeOf(inv entities.Invoice) bank.Charge {
 	return bank.Charge{ID: inv.BankChargeID, Status: bank.ChargePending, Amount: inv.AmountCents,
 		PixCopyPaste: inv.PixCopyPaste, BoletoLine: inv.BoletoLine, BoletoURL: inv.BoletoURL}
 }

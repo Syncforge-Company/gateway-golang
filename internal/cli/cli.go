@@ -14,6 +14,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/apps"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 )
 
 const usage = `uso: gatewayctl <comando>
@@ -129,8 +130,8 @@ func (f *appFlags) set() map[string]bool {
 	return given
 }
 
-func (f *appFlags) overrides(given map[string]bool) (apps.PolicyOverrides, error) {
-	var o apps.PolicyOverrides
+func (f *appFlags) overrides(given map[string]bool) (entities.PolicyOverrides, error) {
+	var o entities.PolicyOverrides
 	intp := func(v int) *int { return &v }
 	if given["trial-days"] {
 		o.TrialDays = intp(f.trialDays)
@@ -165,7 +166,7 @@ func create(ctx context.Context, rest []string, stdout io.Writer, reg *apps.Regi
 	if err != nil {
 		return err
 	}
-	app, secret, err := reg.Create(ctx, apps.NewApplication{
+	app, secret, err := reg.Create(ctx, entities.NewApplication{
 		Slug: f.slug, Name: f.name, EventsURL: f.eventsURL, SenderName: f.senderName, ReplyTo: f.replyTo,
 		PanelURL: f.panelURL, InvoiceDescription: f.desc, Overrides: o,
 	})

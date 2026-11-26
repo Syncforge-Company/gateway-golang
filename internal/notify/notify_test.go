@@ -10,19 +10,19 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
-	"github.com/Syncforge-Company/gateway-golang/internal/apps"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-type fakeApps map[string]apps.Application
+type fakeApps map[string]entities.Application
 
-func (f fakeApps) ByID(_ context.Context, id string) (apps.Application, error) { return f[id], nil }
+func (f fakeApps) ByID(_ context.Context, id string) (entities.Application, error) { return f[id], nil }
 
 type fakeCustomers struct{}
 
-func (fakeCustomers) CustomerFor(_ context.Context, _ pgx.Tx, appID, ref string) (billing.Customer, error) {
-	return billing.Customer{Ref: ref, Name: "Cliente " + ref, Email: ref + "@" + appID + ".example"}, nil
+func (fakeCustomers) CustomerFor(_ context.Context, _ pgx.Tx, appID, ref string) (entities.Customer, error) {
+	return entities.Customer{Ref: ref, Name: "Cliente " + ref, Email: ref + "@" + appID + ".example"}, nil
 }
 
 var appsByID = fakeApps{
@@ -37,7 +37,7 @@ func newNotifier() (*Notifier, *MemorySender) {
 
 func msg(t *testing.T, appID, typ string, inv *app.InvoiceSnapshot, autopay *app.AutopaySnapshot) rabbitmq.Message {
 	t.Helper()
-	end := time.Date(2027, 4, 15, 0, 0, 0, 0, billing.Manaus)
+	end := time.Date(2027, 4, 15, 0, 0, 0, 0, utils.Manaus)
 	ev := app.Event{EventID: "ev", Type: typ, OccurredAt: time.Date(2027, 4, 12, 15, 0, 0, 0, time.UTC), ApplicationID: appID,
 		Application: appsByID[appID].Slug, CustomerRef: "1", Version: 3,
 		Subscription: app.SubscriptionSnapshot{Status: "active", Plan: "plus", Period: "monthly", PriceCents: 6000, CurrentPeriodEnd: &end, TrialEndsAt: &end, PayMethod: "automatic", Autopay: autopay},
@@ -47,7 +47,7 @@ func msg(t *testing.T, appID, typ string, inv *app.InvoiceSnapshot, autopay *app
 }
 
 func invoice(method string) *app.InvoiceSnapshot {
-	return &app.InvoiceSnapshot{ID: "inv", AmountCents: 6000, DueDate: time.Date(2027, 4, 15, 0, 0, 0, 0, billing.Manaus), Method: method,
+	return &app.InvoiceSnapshot{ID: "inv", AmountCents: 6000, DueDate: time.Date(2027, 4, 15, 0, 0, 0, 0, utils.Manaus), Method: method,
 		Status: "open", PixCopyPaste: "PIX-COPIA-E-COLA", BoletoLine: "00190.00009 LINHA", BoletoURL: "https://banco.example/boleto"}
 }
 
@@ -94,7 +94,7 @@ func TestEmailForInvoiceCreatedHasPixAndBoleto(t *testing.T) {
 func TestEmailPaymentFailedShowsNextRetry(t *testing.T) {
 	n, mem := newNotifier()
 	inv := invoice("automatic")
-	next := time.Date(2027, 4, 16, 0, 0, 0, 0, billing.Manaus)
+	next := time.Date(2027, 4, 16, 0, 0, 0, 0, utils.Manaus)
 	inv.NextRetryDate = &next
 	_ = n.HandleEvent(context.Background(), nil, msg(t, "id-a", "invoice.payment_failed", inv, nil))
 	if !strings.Contains(mem.Sent[0].HTML, "16/04/2027") {

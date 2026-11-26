@@ -1,10 +1,10 @@
-package apps
+package entities
 
 import (
 	"strings"
 	"testing"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 func intp(n int) *int { return &n }
@@ -59,7 +59,7 @@ func TestValidateAcceptsDevHosts(t *testing.T) {
 }
 
 func TestEffectivePolicyUsesDefaults(t *testing.T) {
-	defaults := billing.Policy{TrialDays: 14, InvoiceLeadDays: 5, GraceDays: 3, DueReminderDays: 3, TrialReminderDays: []int{3, 1}}
+	defaults := utils.Policy{TrialDays: 14, InvoiceLeadDays: 5, GraceDays: 3, DueReminderDays: 3, TrialReminderDays: []int{3, 1}}
 	a := Application{}
 	if got := a.Policy(defaults); got.TrialDays != 14 || got.InvoiceLeadDays != 5 || len(got.TrialReminderDays) != 2 {
 		t.Errorf("no overrides: %+v", got)
@@ -72,7 +72,7 @@ func TestEffectivePolicyUsesDefaults(t *testing.T) {
 }
 
 func TestValidatePolicyLeadDays(t *testing.T) {
-	base := billing.Policy{TrialDays: 14, GraceDays: 3, DueReminderDays: 3}
+	base := utils.Policy{TrialDays: 14, GraceDays: 3, DueReminderDays: 3}
 	for _, ok := range []int{2, 10} {
 		p := base
 		p.InvoiceLeadDays = ok

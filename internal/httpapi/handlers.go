@@ -15,9 +15,10 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/database"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/outbox"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 // badRequest is a validation problem, answered with 400 and its message.
@@ -51,24 +52,24 @@ type customerIn struct {
 	Email    string `json:"email"`
 }
 
-func (c customerIn) customer(ref string) (billing.Customer, error) {
+func (c customerIn) customer(ref string) (entities.Customer, error) {
 	if strings.TrimSpace(c.Name) == "" || strings.TrimSpace(c.Document) == "" {
-		return billing.Customer{}, badRequest("customer precisa de name, document e email")
+		return entities.Customer{}, badRequest("customer precisa de name, document e email")
 	}
 	// The e-mail goes into the e-mail headers: only one plain address, nothing around it
 	// (no line breaks, display name or list).
 	if addr, err := mail.ParseAddress(c.Email); err != nil || addr.Address != c.Email || addr.Name != "" {
-		return billing.Customer{}, badRequest("customer.email precisa ser um endereço de e-mail simples")
+		return entities.Customer{}, badRequest("customer.email precisa ser um endereço de e-mail simples")
 	}
-	return billing.Customer{Ref: ref, Name: c.Name, Document: c.Document, Email: c.Email}, nil
+	return entities.Customer{Ref: ref, Name: c.Name, Document: c.Document, Email: c.Email}, nil
 }
 
-func planPeriod(plan, period string) (billing.PlanCode, billing.Period, error) {
-	p, err := billing.ParsePlanCode(plan)
+func planPeriod(plan, period string) (utils.PlanCode, utils.Period, error) {
+	p, err := utils.ParsePlanCode(plan)
 	if err != nil {
 		return "", "", badRequest(err.Error())
 	}
-	per, err := billing.ParsePeriod(period)
+	per, err := utils.ParsePeriod(period)
 	if err != nil {
 		return "", "", badRequest(err.Error())
 	}
@@ -103,7 +104,7 @@ func (s *Server) trial(w http.ResponseWriter, r *http.Request) {
 	if s.invalid(w, r, err) {
 		return
 	}
-	plan, err := billing.ParsePlanCode(in.Plan)
+	plan, err := utils.ParsePlanCode(in.Plan)
 	if s.invalid(w, r, wrapBad(err)) {
 		return
 	}
@@ -146,16 +147,16 @@ func (s *Server) subscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.PayMethod == "" {
-		in.PayMethod = string(billing.PayInvoice)
+		in.PayMethod = string(entities.PayInvoice)
 	}
-	payMethod, err := billing.ParsePayMethod(in.PayMethod)
+	payMethod, err := entities.ParsePayMethod(in.PayMethod)
 	if s.invalid(w, r, wrapBad(err)) {
 		return
 	}
 	a := ApplicationFrom(r.Context())
-	input := app.SubscribeInput{Customer: c, Plan: plan, Period: period, Price: billing.Cents(in.PriceCents)}
+	input := app.SubscribeInput{Customer: c, Plan: plan, Period: period, Price: utils.Cents(in.PriceCents)}
 
-	if payMethod == billing.PayAutomatic {
+	if payMethod == entities.PayAutomatic {
 		auth, err := s.Service.SubscribeAutomatic(r.Context(), a, input)
 		if s.invalid(w, r, err) {
 			return
@@ -164,9 +165,9 @@ func (s *Server) subscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Method == "" {
-		in.Method = string(billing.MethodPix)
+		in.Method = string(entities.MethodPix)
 	}
-	input.Method, err = billing.ParseInvoiceMethod(in.Method)
+	input.Method, err = entities.ParseInvoiceMethod(in.Method)
 	if s.invalid(w, r, wrapBad(err)) {
 		return
 	}
@@ -184,7 +185,7 @@ func (s *Server) payMethod(w http.ResponseWriter, r *http.Request) {
 	if s.invalid(w, r, decode(r, &in)) {
 		return
 	}
-	m, err := billing.ParsePayMethod(in.PayMethod)
+	m, err := entities.ParsePayMethod(in.PayMethod)
 	if s.invalid(w, r, wrapBad(err)) {
 		return
 	}
@@ -234,7 +235,7 @@ func (s *Server) price(w http.ResponseWriter, r *http.Request) {
 	if s.invalid(w, r, decode(r, &in)) {
 		return
 	}
-	period, err := billing.ParsePeriod(in.Period)
+	period, err := utils.ParsePeriod(in.Period)
 	if s.invalid(w, r, wrapBad(err)) {
 		return
 	}
@@ -242,7 +243,7 @@ func (s *Server) price(w http.ResponseWriter, r *http.Request) {
 		s.invalid(w, r, badRequest("price_cents deve ser maior que zero"))
 		return
 	}
-	auth, err := s.Service.SetCustomPrice(r.Context(), ApplicationFrom(r.Context()), r.PathValue("ref"), billing.Cents(in.PriceCents), period)
+	auth, err := s.Service.SetCustomPrice(r.Context(), ApplicationFrom(r.Context()), r.PathValue("ref"), utils.Cents(in.PriceCents), period)
 	if s.invalid(w, r, err) {
 		return
 	}
@@ -273,13 +274,13 @@ func (s *Server) migrate(w http.ResponseWriter, r *http.Request) {
 	if s.invalid(w, r, err) {
 		return
 	}
-	next, err := time.ParseInLocation("2006-01-02", in.NextDueDate, billing.Manaus)
+	next, err := time.ParseInLocation("2006-01-02", in.NextDueDate, utils.Manaus)
 	if err != nil || in.PriceCents <= 0 {
 		s.invalid(w, r, badRequest("next_due_date (AAAA-MM-DD) e price_cents são obrigatórios"))
 		return
 	}
 	err = s.Service.Migrate(r.Context(), ApplicationFrom(r.Context()), app.MigrateInput{
-		Customer: c, Plan: plan, Period: period, Price: billing.Cents(in.PriceCents), Custom: in.Custom, NextDueDate: next,
+		Customer: c, Plan: plan, Period: period, Price: utils.Cents(in.PriceCents), Custom: in.Custom, NextDueDate: next,
 	})
 	if s.invalid(w, r, err) {
 		return

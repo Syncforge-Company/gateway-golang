@@ -16,12 +16,13 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
 	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/crypto/hmacsig"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/httpapi"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
 	"github.com/Syncforge-Company/gateway-golang/internal/testdb"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 var ctx = context.Background()
@@ -40,7 +41,7 @@ func newFixture(t *testing.T, simulatedBank bool) *fixture {
 	reg := &apps.Registry{Pool: pool, Key: [32]byte{5}, Env: "prod"}
 	f := &fixture{t: t, pool: pool, reg: reg, secrets: map[string]string{}}
 	for _, slug := range []string{"app-a", "app-b"} {
-		_, secret, err := reg.Create(ctx, apps.NewApplication{Slug: slug, Name: "App " + slug, EventsURL: "https://" + slug + ".example/e",
+		_, secret, err := reg.Create(ctx, entities.NewApplication{Slug: slug, Name: "App " + slug, EventsURL: "https://" + slug + ".example/e",
 			SenderName: "Equipe", ReplyTo: "c@" + slug + ".example", PanelURL: "https://" + slug + ".example", InvoiceDescription: "Licença"})
 		if err != nil {
 			t.Fatal(err)
@@ -50,7 +51,7 @@ func newFixture(t *testing.T, simulatedBank bool) *fixture {
 	clk := clock.NewManual(time.Now())
 	sim := simulated.New(clk, nil)
 	svc := &app.Service{Pool: pool, Repo: store.Store{}, Apps: reg, Bank: sim,
-		Clock: clk, Defaults: billing.Policy{TrialDays: 14, InvoiceLeadDays: 5, GraceDays: 3, DueReminderDays: 3, TrialReminderDays: []int{3, 1}}}
+		Clock: clk, Defaults: utils.Policy{TrialDays: 14, InvoiceLeadDays: 5, GraceDays: 3, DueReminderDays: 3, TrialReminderDays: []int{3, 1}}}
 	server := &httpapi.Server{Registry: reg, Service: svc, Pool: pool, WebhookSecret: "segredo-webhook", Clock: clock.Real{}}
 	if simulatedBank {
 		server.Sim = sim

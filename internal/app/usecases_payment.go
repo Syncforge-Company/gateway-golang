@@ -7,28 +7,28 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank"
-	"github.com/Syncforge-Company/gateway-golang/internal/billing"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 // SubscribeInput is a customer subscribing: the application sends the plan, the
 // period and the price (the gateway has no price table).
 type SubscribeInput struct {
-	Customer billing.Customer
-	Plan     billing.PlanCode
-	Period   billing.Period
-	Price    billing.Cents
-	Method   billing.Method // pix or boleto (the automatic path is SubscribeAutomatic)
+	Customer entities.Customer
+	Plan     utils.PlanCode
+	Period   utils.Period
+	Price    utils.Cents
+	Method   entities.Method // pix or boleto (the automatic path is SubscribeAutomatic)
 }
 
 // loadOrCreate locks the customer's subscription, creating it (already past any
 // trial) when the customer is new.
-func (s *Service) loadOrCreate(ctx context.Context, tx pgx.Tx, a apps.Application, c billing.Customer, plan billing.PlanCode) (billing.Subscription, error) {
+func (s *Service) loadOrCreate(ctx context.Context, tx pgx.Tx, a entities.Application, c entities.Customer, plan utils.PlanCode) (entities.Subscription, error) {
 	sub, err := s.Repo.GetSubscriptionForUpdate(ctx, tx, a.ID, c.Ref)
 	if errors.Is(err, store.ErrNotFound) {
-		sub = billing.NewWithoutTrial(a.ID, c, plan, s.now())
+		sub = entities.NewWithoutTrial(a.ID, c, plan, s.now())
 		err = s.Repo.InsertSubscription(ctx, tx, &sub)
 	}
 	return sub, err
@@ -36,16 +36,16 @@ func (s *Service) loadOrCreate(ctx context.Context, tx pgx.Tx, a apps.Applicatio
 
 // Subscribe creates a one-off invoice due today and its charge at the bank. If an
 // invoice is already open, it is returned instead of a second one.
-func (s *Service) Subscribe(ctx context.Context, a apps.Application, in SubscribeInput) (billing.Invoice, bank.Charge, error) {
-	var inv billing.Invoice
+func (s *Service) Subscribe(ctx context.Context, a entities.Application, in SubscribeInput) (entities.Invoice, bank.Charge, error) {
+	var inv entities.Invoice
 	var ch bank.Charge
 	err := s.tx(ctx, func(tx pgx.Tx) error {
 		sub, err := s.loadOrCreate(ctx, tx, a, in.Customer, in.Plan)
 		if err != nil {
 			return err
 		}
-		if sub.Status == billing.StatusActive {
-			return billing.ErrInvalidTransition
+		if sub.Status == entities.StatusActive {
+			return utils.ErrInvalidTransition
 		}
 		if open, err := s.Repo.OpenInvoiceFor(ctx, tx, sub.ID); err == nil {
 			inv, ch = open, chargeOf(open)
@@ -53,11 +53,11 @@ func (s *Service) Subscribe(ctx context.Context, a apps.Application, in Subscrib
 		} else if !errors.Is(err, store.ErrNotFound) {
 			return err
 		}
-		today := billing.LocalDate(s.now())
-		inv = billing.Invoice{
+		today := utils.LocalDate(s.now())
+		inv = entities.Invoice{
 			ApplicationID: a.ID, SubscriptionID: sub.ID, Plan: in.Plan, Period: in.Period, AmountCents: in.Price,
-			Method: in.Method, DueDate: today, PeriodStart: today, PeriodEnd: billing.NextDueDate(today, in.Period, today.Day()),
-			Status: billing.InvoiceOpen,
+			Method: in.Method, DueDate: today, PeriodStart: today, PeriodEnd: utils.NextDueDate(today, in.Period, today.Day()),
+			Status: entities.InvoiceOpen,
 		}
 		ch, err = s.createOneOff(ctx, tx, a, sub, &inv)
 		return err
@@ -67,7 +67,7 @@ func (s *Service) Subscribe(ctx context.Context, a apps.Application, in Subscrib
 
 // createOneOff saves a one-off invoice, creates its charge at the bank and publishes
 // invoice.created. The bank call runs inside the transaction: if it fails, nothing is saved.
-func (s *Service) createOneOff(ctx context.Context, tx pgx.Tx, a apps.Application, sub billing.Subscription, inv *billing.Invoice) (bank.Charge, error) {
+func (s *Service) createOneOff(ctx context.Context, tx pgx.Tx, a entities.Application, sub entities.Subscription, inv *entities.Invoice) (bank.Charge, error) {
 	if err := s.Repo.InsertInvoice(ctx, tx, inv); err != nil {
 		return bank.Charge{}, err
 	}
@@ -113,7 +113,7 @@ func (s *Service) VerifyCharge(ctx context.Context, chargeID string) error {
 
 // applyPayment marks the invoice paid and moves the subscription. A repeated notice
 // changes nothing and publishes nothing.
-func (s *Service) applyPayment(ctx context.Context, tx pgx.Tx, inv billing.Invoice, ch bank.Charge) error {
+func (s *Service) applyPayment(ctx context.Context, tx pgx.Tx, inv entities.Invoice, ch bank.Charge) error {
 	paidAt := s.now()
 	if ch.PaidAt != nil {
 		paidAt = *ch.PaidAt
@@ -137,25 +137,25 @@ func (s *Service) applyPayment(ctx context.Context, tx pgx.Tx, inv billing.Invoi
 
 	var typ string
 	switch sub.Status {
-	case billing.StatusTrialing, billing.StatusTrialExpired, billing.StatusCanceled:
+	case entities.StatusTrialing, entities.StatusTrialExpired, entities.StatusCanceled:
 		typ = "subscription.activated"
-		if sub.Status == billing.StatusCanceled {
+		if sub.Status == entities.StatusCanceled {
 			typ = "subscription.reactivated"
 		}
 		// The period starts at the invoice's start (the trial's end, when the first Pix
 		// Automático payment came early) or today, whichever is later: a late payment
 		// starts a new cycle today.
-		start := billing.LocalDate(inv.PeriodStart)
-		if today := billing.LocalDate(paidAt); today.After(start) {
+		start := utils.LocalDate(inv.PeriodStart)
+		if today := utils.LocalDate(paidAt); today.After(start) {
 			start = today
 		}
 		if err := sub.Activate(paidAt, start, inv.Plan, inv.Period, inv.AmountCents); err != nil {
 			return err
 		}
-	case billing.StatusActive, billing.StatusPastDue:
+	case entities.StatusActive, entities.StatusPastDue:
 		// Renew only with the invoice of the current period; another one (paid twice,
 		// or very late) is recorded as paid and moves nothing.
-		if billing.LocalDate(inv.PeriodStart).Equal(billing.LocalDate(sub.CurrentPeriodEnd)) {
+		if utils.LocalDate(inv.PeriodStart).Equal(utils.LocalDate(sub.CurrentPeriodEnd)) {
 			if err := sub.Renew(paidAt); err != nil {
 				return err
 			}
