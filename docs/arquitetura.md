@@ -24,7 +24,56 @@ Uma imagem, seis programas:
 | `gatewayctl` | Linha de comando da SyncForge para cadastrar e gerir as aplicações. |
 | `devapp` | Faz o papel de uma aplicação em desenvolvimento: confere o HMAC e registra os eventos. |
 
-O código segue a arquitetura hexagonal (portas e adaptadores): o domínio e os casos de uso não importam HTTP nem o banco de pagamento, e cada programa monta as peças no seu `main`. Passo a passo com um caso de uso inteiro em [`hexagonal.md`](hexagonal.md).
+## Organização do código
+
+Separado por módulo, como no NestJS: cada assunto tem a sua pasta em `internal/modules/`, com os arquivos pelo papel.
+
+| Arquivo | Papel |
+|---|---|
+| `service.go` | O `Service` do módulo e o que os casos de uso compartilham. |
+| `usecase_*.go` | Um caso de uso por arquivo, quando o service ficaria grande. |
+| `repository.go` | O SQL da tabela do módulo. Cada método recebe a transação. |
+| `controller.go` | As rotas HTTP do módulo. |
+| `consumer.go` | O consumidor da fila do módulo. |
+| `dto.go`, `constants.go`, `functions.go` | JSON das rotas, constantes e funções que só o módulo usa. |
+| `tests/unit/`, `tests/integration/`, `tests/e2e/` | Os testes do módulo, separados pelo que precisam: nada, o Postgres ou o RabbitMQ, ou o sistema inteiro. |
+
+Fora dos módulos:
+
+- **`entities/`:** as entidades e as suas regras (assinatura, fatura, recorrência, aplicação), sem banco nem HTTP. Ficam fora dos módulos porque vários módulos usam a mesma entidade.
+- **`utils/`:** o que 2 ou mais módulos usam: `types.go` (dinheiro, plano, período, política), `functions.go` (datas), `constants.go` (fuso e regras do Pix Automático) e `errors.go`.
+- **`app/`:** o módulo raiz, como o `AppModule` do Nest. Monta os módulos (`module.go`), junta as rotas (`routes.go`) e roda os consumidores (`worker.go`).
+- **Infraestrutura:** `server/` (base da API), `database/`, `messaging/`, `bank/`, `crypto/`, `config/`, `clock/`, `logging/`.
+
+### A ordem entre os módulos
+
+O Go não aceita import circular: se dois pacotes se importam, o build quebra, e não existe um `forwardRef` como no Nest. Por isso os módulos têm uma ordem, e um módulo só importa os que estão abaixo dele:
+
+```text
+                     app (raiz: importa todos)
+                               │
+              ┌────────────────┼──────────────────┐
+            jobs            payment          notification   delivery
+              └───────┬────────┘                  │
+                subscription                      │
+                      │                           │
+                   autopay ───── application      │
+                      │                           │
+                   invoice                        │
+                      │                           │
+                    event ◄───────────────────────┘
+
+        todos importam entities/ e utils/, que não importam nenhum módulo
+```
+
+Quando um módulo de baixo precisa de algo de um de cima, ele declara uma interface com o que precisa, e o `app` entrega o repositório:
+
+- `autopay.Subscriptions` (carregar e salvar a assinatura) é cumprida por `subscription.Repository`;
+- `event.Recurrences` (o Pix Automático no evento) é cumprida por `autopay.Repository`.
+
+É a mesma ideia das portas da [arquitetura hexagonal](hexagonal.md).
+
+Um fluxo que cruza assuntos mora no módulo de cima. "O banco confirmou, a fatura é dada como paga, a assinatura é ativada" fica em `payment`, que usa `invoice` e `subscription`.
 
 ## Aplicações e isolamento
 
@@ -63,7 +112,7 @@ A fatura é `open`, `paid` ou `canceled`. Uma fatura cancelada que o banco diz q
 - A fatura de cada período vai ao banco com a antecedência da política (2 a 10 dias). Sem autorização, ou tarde demais, o período sai como fatura avulsa.
 - Débito sem saldo: `past_due` e até 3 novas tentativas, uma por dia, em até 7 dias. Esgotadas, `canceled`.
 - Mudar o valor cancela a recorrência antiga no banco antes de criar a nova: o valor velho nunca é cobrado.
-- **A conferir na fase do Inter:** os prazos (2 a 10 dias, 3 tentativas em 7 dias) vêm do regulamento como era conhecido quando isto foi escrito e estão em constantes em `internal/billing/autopay.go`.
+- **A conferir na fase do Inter:** os prazos (2 a 10 dias, 3 tentativas em 7 dias) vêm do regulamento como era conhecido quando isto foi escrito e estão em constantes em `internal/utils/constants.go`.
 
 ## Garantias de entrega
 

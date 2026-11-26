@@ -1,6 +1,6 @@
 # Conceitos
 
-Notas de estudo: uma seção por tarefa do plano, com a decisão tomada e o porquê.
+Notas de estudo: uma seção por tarefa do plano, com a decisão tomada e o porquê. As tasks citam os pacotes como eram na época; o mapa para a organização atual em módulos está na última seção.
 
 ## Task 1: esqueleto, configuração e infraestrutura local
 
@@ -114,3 +114,36 @@ Notas de estudo: uma seção por tarefa do plano, com a decisão tomada e o porq
 - **Healthcheck sem shell:** a imagem não tem `curl`, então a própria api responde `api healthcheck` consultando o `/healthz`.
 - **Perfis do Compose:** `make up` sobe só a infraestrutura; o perfil `app` traz os programas, `dev` o devapp e `prod` o Caddy com HTTPS.
 - **O ponta a ponta prova o sistema, não as peças:** relay, consumidores, banco simulado e duas aplicações rodam juntos num teste. Ele mostra que nenhum evento cruza de aplicação e que o ciclo do Pix Automático (autorizar, debitar, falhar, tentar de novo, pagar) chega inteiro à aplicação. As filas do teste têm um prefixo próprio, para não tocar nas do ambiente de desenvolvimento.
+
+## Refatoração: módulos como no NestJS
+
+- **Separar por módulo:** cada assunto tem a sua pasta em `internal/modules/` com os arquivos pelo papel (`service.go`, `usecase_*.go`, `repository.go`, `controller.go`, `consumer.go`). Quem vem do Nest acha cada coisa pelo nome do arquivo.
+- **Uma pasta é um pacote, e o nome dele aparece em todo uso:** `subscription.Service`, `invoice.Repository`, `utils.Cents`. Por isso não existe uma pasta `types/` com tudo dentro: viraria `types.Subscription` em todo lugar.
+- **O Go proíbe import circular, e não há `forwardRef`:** os módulos têm uma ordem (desenhada em `arquitetura.md`). Quando um de baixo precisa de um de cima, declara uma interface com o que precisa (`autopay.Subscriptions`) e o módulo raiz entrega o repositório. É a injeção de dependência do Nest feita à mão.
+- **As entidades ficam fora dos módulos (`entities/`):** vários módulos usam a mesma assinatura. Se ela morasse dentro de `subscription`, o Pix Automático teria que importar `subscription`, que por sua vez importa o Pix Automático: ciclo.
+- **`utils/` só com o que 2 ou mais módulos usam**, a mesma regra do front do Operis. Ela não importa nenhum módulo, então qualquer um pode importá-la.
+- **O módulo raiz (`internal/app`) é o `AppModule`:** monta os módulos de baixo para cima, junta as rotas e roda os consumidores. Os programas em `cmd/` só leem a configuração e chamam `app.New`.
+
+Mapa do que mudou de lugar:
+
+| Antes | Agora |
+|---|---|
+| `internal/billing` | `internal/entities` (assinatura, fatura, recorrência) e `internal/utils` (dinheiro, plano, período, datas, regras do Pix Automático, erros) |
+| `internal/apps`, `internal/cli` | `internal/modules/application` (`service.go`, `repository.go`, `cli.go`) e `internal/entities/application.go` |
+| `internal/app` (todos os casos de uso) | `service.go` e `usecase_*.go` de `subscription`, `autopay`, `payment` e `jobs` |
+| `internal/store` | o `repository.go` de cada módulo |
+| `internal/httpapi` | `internal/server` (base) e o `controller.go` de `subscription` e `payment` |
+| `internal/worker` | `internal/app/worker.go` e o `consumer.go` de `jobs` e `payment` |
+| `internal/scheduler` | `internal/modules/jobs/scheduler.go` |
+| `internal/notify`, `internal/webhooks` | `internal/modules/notification`, `internal/modules/delivery` |
+| `internal/platform/postgres` | `internal/database` |
+| `internal/outbox`, `internal/inbox`, `internal/platform/rabbitmq` | `internal/messaging/...` |
+| `internal/secretbox`, `internal/hmacsig` | `internal/crypto/...` |
+
+## Testes em pastas separadas
+
+- **`tests/unit`, `tests/integration` e `tests/e2e` em cada pacote:** o tipo do teste fica visível pela pasta, e `make test` roda só os de unidade, que não precisam de banco nem fila. Os de ponta a ponta do sistema inteiro ficam em `tests/e2e`, na raiz.
+- **Uma pasta de teste é um pacote separado:** em Go, o teste numa outra pasta só enxerga o que o pacote exporta (nome com maiúscula), como qualquer código que usa o pacote. Por isso os testes chamam `utils.NextDueDate` e `entities.NewTrial`, e não `NextDueDate` direto. O lado bom: o teste usa o pacote do jeito que o resto do código usa.
+- **O costume do Go é o teste ao lado do arquivo** (`arquivo.go` + `arquivo_test.go`), que deixa testar também as funções internas. Aqui a escolha foi separar por tipo; quando um teste precisar de uma função interna, ela é testada pela função pública que a usa.
+- **Cobertura:** como os testes estão em outro pacote, a medida precisa dizer qual pacote cobrir: `go test -coverpkg=./internal/... ./...`.
+

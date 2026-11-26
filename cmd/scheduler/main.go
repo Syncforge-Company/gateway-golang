@@ -1,5 +1,5 @@
-// Command scheduler fires the gateway's periodic routines (it only publishes; the
-// worker runs them).
+// O comando scheduler dispara as rotinas periódicas do gateway (ele só publica; quem
+// roda é o worker).
 package main
 
 import (
@@ -10,9 +10,9 @@ import (
 
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/config"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/logging"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/postgres"
-	"github.com/Syncforge-Company/gateway-golang/internal/scheduler"
+	"github.com/Syncforge-Company/gateway-golang/internal/database"
+	"github.com/Syncforge-Company/gateway-golang/internal/logging"
+	"github.com/Syncforge-Company/gateway-golang/internal/modules/jobs"
 )
 
 func main() {
@@ -25,15 +25,15 @@ func main() {
 		logger.Error("configuração inválida", "err", err)
 		os.Exit(1)
 	}
-	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
+	pool, err := database.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		logger.Error("banco indisponível", "err", err)
 		os.Exit(1)
 	}
 	defer pool.Close()
 
-	s := &scheduler.Scheduler{Pool: pool, Clock: clock.Real{}, Jobs: scheduler.Jobs, Logger: logger}
-	logger.Info("scheduler rodando", "jobs", len(scheduler.Jobs))
+	s := &jobs.Scheduler{Pool: pool, Clock: clock.Real{}, Jobs: jobs.Jobs, Logger: logger}
+	logger.Info("scheduler rodando", "jobs", len(jobs.Jobs))
 	_ = s.Run(ctx)
 	logger.Info("scheduler encerrado")
 }

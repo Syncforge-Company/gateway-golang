@@ -1,6 +1,6 @@
-// Package testdb gives integration tests a fresh, migrated database. Tests that use it
-// are skipped when GATEWAY_TEST_DATABASE_URL is not set, and must run one package at a
-// time (make itest passes -p 1), because each one recreates the schema.
+// O pacote testdb dá aos testes de integração um banco novo e migrado. Os testes que
+// o usam são pulados sem GATEWAY_TEST_DATABASE_URL e precisam rodar um pacote por vez
+// (o make itest passa -p 1), porque cada um recria o schema.
 package testdb
 
 import (
@@ -10,10 +10,10 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/postgres"
+	"github.com/Syncforge-Company/gateway-golang/internal/database"
 )
 
-// URL returns the test database URL, skipping the test without it.
+// URL devolve a URL do banco de teste, pulando o teste sem ela.
 func URL(t testing.TB) string {
 	t.Helper()
 	url := os.Getenv("GATEWAY_TEST_DATABASE_URL")
@@ -23,13 +23,13 @@ func URL(t testing.TB) string {
 	return url
 }
 
-// Fresh drops everything, applies the migrations and returns a pool closed at the end.
+// Fresh apaga tudo, aplica as migrations e devolve um pool fechado no fim do teste.
 func Fresh(t testing.TB) *pgxpool.Pool {
 	t.Helper()
 	url := URL(t)
 	ctx := context.Background()
 
-	pool, err := postgres.Open(ctx, url)
+	pool, err := database.Open(ctx, url)
 	if err != nil {
 		t.Fatalf("testdb: %v", err)
 	}
@@ -38,13 +38,13 @@ func Fresh(t testing.TB) *pgxpool.Pool {
 	if _, err := pool.Exec(ctx, `DROP SCHEMA public CASCADE; CREATE SCHEMA public;`); err != nil {
 		t.Fatalf("testdb: recriar o schema: %v", err)
 	}
-	if err := postgres.Migrate(ctx, url); err != nil {
+	if err := database.Migrate(ctx, url); err != nil {
 		t.Fatalf("testdb: migrations: %v", err)
 	}
 	return pool
 }
 
-// InsertApp creates a bare application row (fake sealed secret) and returns its id.
+// InsertApp cria uma linha de aplicação mínima (segredo cifrado falso) e devolve o id.
 func InsertApp(t testing.TB, pool *pgxpool.Pool, slug string) string {
 	t.Helper()
 	var id string
@@ -58,7 +58,7 @@ func InsertApp(t testing.TB, pool *pgxpool.Pool, slug string) string {
 	return id
 }
 
-// AMQPURL returns the test RabbitMQ URL, skipping the test without it.
+// AMQPURL devolve a URL do RabbitMQ de teste, pulando o teste sem ela.
 func AMQPURL(t testing.TB) string {
 	t.Helper()
 	url := os.Getenv("GATEWAY_TEST_AMQP_URL")

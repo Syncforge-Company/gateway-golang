@@ -1,4 +1,4 @@
-// Command relay publishes the outbox to RabbitMQ (transactional outbox).
+// O comando relay publica o outbox no RabbitMQ (outbox transacional).
 package main
 
 import (
@@ -8,10 +8,10 @@ import (
 	"syscall"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/config"
-	"github.com/Syncforge-Company/gateway-golang/internal/outbox"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/logging"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/postgres"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/rabbitmq"
+	"github.com/Syncforge-Company/gateway-golang/internal/database"
+	"github.com/Syncforge-Company/gateway-golang/internal/logging"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/outbox"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 )
 
 func main() {
@@ -24,7 +24,7 @@ func main() {
 		logger.Error("configuração inválida", "err", err)
 		os.Exit(1)
 	}
-	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
+	pool, err := database.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		logger.Error("banco indisponível", "err", err)
 		os.Exit(1)

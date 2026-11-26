@@ -1,5 +1,5 @@
-// Package config reads the gateway's configuration from environment variables
-// (12-factor) and validates it at startup, so a missing or broken value fails early.
+// O pacote config lê a configuração do gateway das variáveis de ambiente (12-factor)
+// e a valida na partida: um valor faltando ou quebrado falha logo.
 package config
 
 import (
@@ -11,22 +11,22 @@ import (
 	"strings"
 )
 
-// Config is everything the gateway's programs need to start.
+// Config é tudo de que os programas do gateway precisam para subir.
 type Config struct {
-	Env               string // "prod" or "dev" (dev relaxes the HTTPS rule for local event URLs)
+	Env               string // "prod" ou "dev" (dev afrouxa a regra do HTTPS para endereços de eventos locais)
 	DatabaseURL       string
 	AMQPURL           string
 	HTTPAddr          string
-	BankProvider      string // "simulated" for now; "inter" comes in phase 2
+	BankProvider      string // "simulated" por enquanto; "inter" vem na fase 2
 	BankWebhookSecret string
-	SimBankURL        string   // where the worker and the scheduler reach the api's simulated bank
-	MasterKey         [32]byte // seals the applications' secrets in the database
+	SimBankURL        string   // onde o worker e o scheduler alcançam o banco simulado da api
+	MasterKey         [32]byte // cifra os segredos das aplicações no banco de dados
 	SMTP              SMTPConfig
 	AlertEmail        string
-	Policy            PolicyConfig // the gateway's default policy; each application may override it
+	Policy            PolicyConfig // a política padrão do gateway; cada aplicação pode sobrescrever
 }
 
-// SMTPConfig is optional: without a host, e-mails are not sent.
+// SMTPConfig é opcional: sem host, os e-mails não são enviados.
 type SMTPConfig struct {
 	Host string
 	Port int
@@ -35,7 +35,7 @@ type SMTPConfig struct {
 	From string
 }
 
-// PolicyConfig is the gateway's default billing policy.
+// PolicyConfig é a política de cobrança padrão do gateway.
 type PolicyConfig struct {
 	TrialDays         int
 	InvoiceLeadDays   int
@@ -44,8 +44,8 @@ type PolicyConfig struct {
 	TrialReminderDays []int
 }
 
-// Load reads and validates the configuration. Errors name the variable but never
-// show a secret's value.
+// Load lê e valida a configuração. Os erros dizem o nome da variável, mas nunca
+// mostram o valor de um segredo.
 func Load() (Config, error) {
 	var errs []error
 	required := func(name string) string {
@@ -125,7 +125,7 @@ func envOr(name, fallback string) string {
 	return fallback
 }
 
-// parseIntList reads "3,1" as []int{3, 1}.
+// parseIntList lê "3,1" como []int{3, 1}.
 func parseIntList(s string) ([]int, error) {
 	var out []int
 	for _, part := range strings.Split(s, ",") {
@@ -138,9 +138,9 @@ func parseIntList(s string) ([]int, error) {
 	return out, nil
 }
 
-// CheckBank says whether the configured bank can run in this environment. The
-// simulated bank lets anyone mark a charge as paid through /dev/bank, so it only runs
-// with GATEWAY_ENV=dev; the Inter adapter comes in phase 2.
+// CheckBank diz se o banco configurado pode rodar neste ambiente. O banco simulado
+// deixa qualquer um marcar uma cobrança como paga pelo /dev/bank, então só roda com
+// GATEWAY_ENV=dev; o adaptador do Inter vem na fase 2.
 func CheckBank(cfg Config) error {
 	switch cfg.BankProvider {
 	case "simulated":

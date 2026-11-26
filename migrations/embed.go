@@ -1,9 +1,9 @@
-// Package migrations embeds the versioned SQL files, so every binary carries its schema.
+// O pacote migrations embute os arquivos SQL versionados, então todo binário leva o seu schema.
 package migrations
 
 import "embed"
 
-// FS holds the *.sql files, applied in order by goose.
+// FS guarda os arquivos *.sql, aplicados em ordem pelo goose.
 //
 //go:embed *.sql
 var FS embed.FS

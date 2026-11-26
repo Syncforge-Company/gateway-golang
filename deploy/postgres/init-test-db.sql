@@ -1,2 +1,2 @@
--- Runs once, on the first start of the Postgres container: the database the integration tests wipe.
+-- Roda uma vez, na primeira partida do container do Postgres: cria o banco que os testes de integração apagam.
 CREATE DATABASE gateway_test OWNER gateway;

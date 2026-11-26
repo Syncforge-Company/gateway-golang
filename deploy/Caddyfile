@@ -1,5 +1,5 @@
-# HTTPS automatic (Let's Encrypt) in front of the api. The development routes never
-# leave the machine, even if the api were started with the simulated bank.
+# HTTPS automático (Let's Encrypt) na frente da api. As rotas de desenvolvimento nunca
+# saem da máquina, mesmo que a api tenha subido com o banco simulado.
 {$GATEWAY_DOMAIN} {
 	encode gzip
 	@dev path /dev/*

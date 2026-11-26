@@ -128,8 +128,10 @@ make docker-run
 |---|---|
 | `make run-api` / `run-relay` / `run-worker` / `run-scheduler` | Roda um programa fora do Docker |
 | `make ctl ARGS="apps list"` | A linha de comando das aplicações |
-| `make test` | Testes de unidade |
-| `make itest` | Todos os testes, com o Postgres e o RabbitMQ do Compose (inclui o ponta a ponta) |
+| `make test` | Testes de unidade (`tests/unit`), sem banco nem fila |
+| `make test-integration` | Testes de integração (`tests/integration`), com o Postgres e o RabbitMQ do Compose |
+| `make test-e2e` | Testes de ponta a ponta (`tests/e2e`) |
+| `make itest` | Todos os testes, com o Postgres e o RabbitMQ do Compose |
 | `make docker-run` | Sobe tudo no Docker |
 | `make down` | Para os containers (os dados ficam nos volumes) |
 | `make help` | Lista todos os comandos |
@@ -193,28 +195,46 @@ curl -X POST localhost:8080/dev/bank/recurrences/<id da recorrência>/authorize 
 ## Estrutura
 
 ```text
-cmd/                 pontos de entrada: um main.go por programa
+cmd/                    pontos de entrada: um main.go por programa
   api/  relay/  worker/  scheduler/  gatewayctl/  devapp/
-internal/            pacotes do projeto (não importáveis de fora)
-  billing/           domínio puro: dinheiro, períodos, datas, assinatura e fatura
-  apps/  secretbox/  aplicações cadastradas e o segredo cifrado de cada uma
-  app/               casos de uso: domínio + transação + outbox
-  store/             repositório no PostgreSQL
-  outbox/  inbox/    garantias de entrega
-  bank/              porta do banco e os seus adaptadores
-  notify/            e-mails
-  webhooks/          entrega dos eventos às aplicações
-  httpapi/  hmacsig/ API HTTP e assinatura das chamadas
-  worker/  clock/    consumidores das filas e o relógio injetável
-  scheduler/         rotinas periódicas com trava distribuída
-  platform/          infraestrutura: postgres, rabbitmq, logging
-  testdb/  e2e/      apoio aos testes de integração e o teste de ponta a ponta
-migrations/          SQL versionado
-deploy/              Dockerfile, Compose e Caddyfile
-docs/                arquitetura.md e conceitos.md (notas de estudo)
+internal/               pacotes do projeto (não importáveis de fora)
+  app/                  módulo raiz: monta os módulos, junta as rotas e roda os consumidores
+  modules/              um módulo por assunto, cada um com service, repository, controller...
+    application/        aplicações cadastradas (inquilinos) e a gatewayctl
+    subscription/       assinatura, teste, cancelar, preço, migração; rotas /v1/customers
+    autopay/            Pix Automático
+    invoice/            faturas e cobranças
+    payment/            webhook do banco e a conferência das cobranças
+    jobs/               rotinas periódicas e o scheduler
+    event/              eventos no outbox
+    notification/       e-mails
+    delivery/           entrega dos eventos às aplicações
+  entities/             entidades e suas regras: assinatura, fatura, recorrência, aplicação
+  utils/                o que 2+ módulos usam: types, functions, constants, errors
+  server/               base da API: JSON, erros, autenticação HMAC
+  bank/                 porta do banco e os seus adaptadores (simulated/)
+  database/             conexão, transação e migrations
+  messaging/            outbox, inbox e RabbitMQ
+  crypto/               segredo cifrado e assinatura HMAC
+  config/  clock/  logging/
+  testdb/               apoio aos testes de integração (banco novo e migrado)
+tests/e2e/              ponta a ponta: o gateway inteiro com relay, worker e fila
+migrations/             SQL versionado
+deploy/                 Dockerfile, Compose e Caddyfile
+docs/                   arquitetura.md, hexagonal.md e conceitos.md (notas de estudo)
 ```
 
-Cada pacote tem os testes ao lado do código (`arquivo.go` + `arquivo_test.go`).
+Os casos de uso de um módulo ficam em `usecase_*.go`, um arquivo por caso, quando o service ficaria grande. A organização e a ordem entre os módulos estão em [`docs/arquitetura.md`](docs/arquitetura.md#organização-do-código).
+
+Os testes de cada pacote ficam na pasta `tests/` dele, separados pelo que precisam para rodar:
+
+| Pasta | O que testa |
+|---|---|
+| `tests/unit/` | Só o código, sem banco nem fila. Roda em milissegundos. |
+| `tests/integration/` | Com o Postgres ou o RabbitMQ do Compose (repositórios, filas, casos de uso). |
+| `tests/e2e/` | De ponta a ponta: em `internal/app/tests/e2e` a API pelo HTTP; em `tests/e2e`, na raiz, o sistema inteiro com relay, worker e fila. |
+
+Como cada pasta de teste é um pacote separado, os testes só enxergam o que o pacote exporta (nomes com maiúscula), como qualquer outro pacote que o usa.
 
 ## Stack
 
