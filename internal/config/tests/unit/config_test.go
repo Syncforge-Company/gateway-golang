@@ -85,3 +85,19 @@ func TestSimulatedBankOnlyInDev(t *testing.T) {
 		t.Fatal("inter is not available in this phase")
 	}
 }
+
+func TestCheckoutURL(t *testing.T) {
+	setRequired(t)
+	cfg, err := config.Load()
+	if err != nil || cfg.CheckoutURL != "http://localhost:4200" {
+		t.Fatalf("padrão = %q, %v", cfg.CheckoutURL, err)
+	}
+	t.Setenv("GATEWAY_CHECKOUT_URL", "https://pagamento.exemplo.com.br")
+	if cfg, err := config.Load(); err != nil || cfg.CheckoutURL != "https://pagamento.exemplo.com.br" {
+		t.Fatalf("definido = %q, %v", cfg.CheckoutURL, err)
+	}
+	t.Setenv("GATEWAY_CHECKOUT_URL", "pagamento.exemplo.com.br")
+	if _, err := config.Load(); err == nil || !strings.Contains(err.Error(), "GATEWAY_CHECKOUT_URL") {
+		t.Fatalf("URL sem esquema aceita: %v", err)
+	}
+}

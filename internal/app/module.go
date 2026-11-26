@@ -13,6 +13,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/modules/application"
 	"github.com/Syncforge-Company/gateway-golang/internal/modules/autopay"
+	"github.com/Syncforge-Company/gateway-golang/internal/modules/checkout"
 	"github.com/Syncforge-Company/gateway-golang/internal/modules/event"
 	"github.com/Syncforge-Company/gateway-golang/internal/modules/invoice"
 	"github.com/Syncforge-Company/gateway-golang/internal/modules/jobs"
@@ -24,13 +25,14 @@ import (
 // Deps é o que o gateway precisa de fora: o banco de dados, o banco de pagamento, o
 // relógio, a política padrão e a chave mestra dos segredos das aplicações.
 type Deps struct {
-	Pool      *pgxpool.Pool
-	Bank      bank.Provider
-	Clock     clock.Clock
-	Defaults  utils.Policy
-	MasterKey [32]byte
-	Env       string // "dev" aceita endereços de eventos http:// em hosts locais
-	Logger    *slog.Logger
+	Pool        *pgxpool.Pool
+	Bank        bank.Provider
+	Clock       clock.Clock
+	Defaults    utils.Policy
+	MasterKey   [32]byte
+	Env         string // "dev" aceita endereços de eventos http:// em hosts locais
+	Logger      *slog.Logger
+	CheckoutURL string // endereço da tela de checkout (GATEWAY_CHECKOUT_URL)
 }
 
 // App guarda o service de cada módulo, já montado.
@@ -43,6 +45,7 @@ type App struct {
 	Subscriptions *subscription.Service
 	Payments      *payment.Service
 	Jobs          *jobs.Service
+	Checkout      *checkout.Service
 }
 
 // New monta os módulos de baixo para cima. A ordem é a dos imports: um módulo só
@@ -58,15 +61,16 @@ func New(d Deps) *App {
 		Pool: d.Pool, Subscriptions: subs, Invoices: invoices, Apps: apps,
 		Bank: d.Bank, Events: events, Clock: d.Clock, Defaults: d.Defaults,
 	}
+	subsService := &subscription.Service{
+		Pool: d.Pool, Invoices: invoices, Autopay: ap, Events: events, Clock: d.Clock, Defaults: d.Defaults,
+	}
 	return &App{
-		Deps:         d,
-		Applications: apps,
-		Events:       events,
-		Invoices:     invoices,
-		Autopay:      ap,
-		Subscriptions: &subscription.Service{
-			Pool: d.Pool, Invoices: invoices, Autopay: ap, Events: events, Clock: d.Clock, Defaults: d.Defaults,
-		},
+		Deps:          d,
+		Applications:  apps,
+		Events:        events,
+		Invoices:      invoices,
+		Autopay:       ap,
+		Subscriptions: subsService,
 		Payments: &payment.Service{
 			Pool: d.Pool, Invoices: invoices, Subscriptions: subs, Autopay: ap, Apps: apps,
 			Bank: d.Bank, Events: events, Clock: d.Clock,
@@ -74,6 +78,10 @@ func New(d Deps) *App {
 		Jobs: &jobs.Service{
 			Pool: d.Pool, Subscriptions: subs, Invoices: invoices, Autopay: ap, Apps: apps,
 			Events: events, Clock: d.Clock, Defaults: d.Defaults,
+		},
+		Checkout: &checkout.Service{
+			Pool: d.Pool, Subscriptions: subsService, Autopay: ap, Invoices: invoices, Apps: apps,
+			Clock: d.Clock, BaseURL: d.CheckoutURL, Env: d.Env,
 		},
 	}
 }

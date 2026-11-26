@@ -147,3 +147,12 @@ Mapa do que mudou de lugar:
 - **O costume do Go é o teste ao lado do arquivo** (`arquivo.go` + `arquivo_test.go`), que deixa testar também as funções internas. Aqui a escolha foi separar por tipo; quando um teste precisar de uma função interna, ela é testada pela função pública que a usa.
 - **Cobertura:** como os testes estão em outro pacote, a medida precisa dizer qual pacote cobrir: `go test -coverpkg=./internal/... ./...`.
 
+## Checkout
+
+- **Sessão em vez de dados na URL:** o preço e o cliente vão do backend da aplicação para o gateway numa chamada assinada; a URL que o cliente vê só leva o id. Se o preço estivesse na URL, o cliente poderia trocá-lo na barra do navegador. É o mesmo desenho do Stripe Checkout.
+- **Rota pública protegida pelo id:** as rotas da tela não têm assinatura, porque a tela roda no navegador e não pode guardar segredo. Quem protege é o id, um UUID aleatório de 122 bits. Por isso a resposta mostra só o nome e o e-mail mascarado do cliente, nunca o documento.
+- **Open redirect:** se o checkout aceitasse qualquer `success_url`, um golpista poderia criar um checkout que, depois do pagamento, manda o cliente para um site falso. A URL de volta só é aceita no mesmo host do painel da aplicação (`Application.CheckReturnURL`).
+- **CORS:** o navegador só deixa a tela (em outro domínio) ler a resposta da api se a api disser que aquela origem pode (`Access-Control-Allow-Origin`). Antes de um POST com JSON, o navegador manda um OPTIONS (o "preflight") para perguntar.
+- **Situação calculada na leitura:** só `open` e `pending` são gravados; `completed` e `expired` saem da fatura e da recorrência na hora da consulta. Assim a sessão nunca fica desatualizada em relação ao pagamento, e não precisa de evento para se atualizar.
+- **Sem regra nova de cobrança:** pagar no checkout chama os mesmos `Subscribe` e `SubscribeAutomatic` da API. O checkout só guarda a escolha e confere que a fatura devolvida tem o mesmo plano, período e valor da sessão.
+

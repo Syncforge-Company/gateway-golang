@@ -79,7 +79,7 @@ func main() {
 	})
 
 	gw := app.New(app.Deps{Pool: pool, Bank: sim, Clock: clock.Real{}, Defaults: defaults,
-		MasterKey: cfg.MasterKey, Env: cfg.Env, Logger: logger})
+		MasterKey: cfg.MasterKey, Env: cfg.Env, Logger: logger, CheckoutURL: cfg.CheckoutURL})
 	handler := gw.Handler(app.HTTPOptions{WebhookSecret: cfg.BankWebhookSecret, Sim: sim})
 
 	server := &http.Server{

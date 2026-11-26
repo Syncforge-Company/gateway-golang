@@ -153,6 +153,7 @@ O painel do RabbitMQ fica em [localhost:15672](http://localhost:15672). O usuár
 | `GATEWAY_SIM_BANK_URL` | Onde o worker encontra o banco simulado da api |
 | `GATEWAY_TRIAL_DAYS`, `GATEWAY_INVOICE_LEAD_DAYS`, `GATEWAY_GRACE_DAYS`, `GATEWAY_DUE_REMINDER_DAYS`, `GATEWAY_TRIAL_REMINDER_DAYS` | Política padrão (14, 5, 3, 3, `3,1`); a antecedência fica entre 2 e 10 dias |
 | `GATEWAY_SMTP_*`, `GATEWAY_ALERT_EMAIL` | E-mails e o alerta da DLQ; sem SMTP, o worker só registra o assunto |
+| `GATEWAY_CHECKOUT_URL` | Endereço da tela de checkout: monta a `url` das sessões e é a única origem que o CORS libera (padrão `http://localhost:4200`) |
 
 ## Cadastrando uma aplicação
 
@@ -186,6 +187,18 @@ curl -X POST localhost:8080/v1/customers/1/trial -H "X-App: demo" -H "X-Signatur
 
 Os eventos chegam no endereço da aplicação, assinados do mesmo jeito, com `X-Event-Id`. A aplicação ignora um `event_id` repetido e descarta um `version` menor que o último que guardou.
 
+### Checkout
+
+Em vez de montar a cobrança na própria tela, a aplicação pode mandar o cliente para a tela de checkout: o backend dela abre uma sessão (assinada) e redireciona o cliente para a `url` devolvida. A tela lê a sessão e escolhe a forma de pagamento nas rotas públicas, que só levam o id aleatório da sessão.
+
+| Rota | Quem chama | O que faz |
+|---|---|---|
+| `POST /v1/checkout/sessions` | backend da aplicação (HMAC) | Abre a sessão com o cliente, o plano, o preço, as formas e as URLs de volta; devolve `{ id, url, expires_at }` |
+| `GET /checkout/sessions/{id}` | tela de checkout | Plano, preço, formas, situação (`open`, `pending`, `completed`, `expired`) e o pagamento |
+| `POST /checkout/sessions/{id}/pay` | tela de checkout | Escolhe `pix`, `boleto` ou `automatic` e devolve o QR ou o boleto |
+
+As URLs de volta precisam estar no domínio do painel da aplicação. O contrato completo, com os exemplos de JSON, está em [`docs/checkout.md`](docs/checkout.md).
+
 ### Simulando o banco
 
 Com `GATEWAY_BANK=simulated`, a api expõe o que o cliente faria no banco:
@@ -212,6 +225,7 @@ internal/               pacotes do projeto (não importáveis de fora)
     event/              eventos no outbox
     notification/       e-mails
     delivery/           entrega dos eventos às aplicações
+    checkout/           sessões de checkout: a rota da aplicação e as rotas públicas da tela
   entities/             entidades e suas regras: assinatura, fatura, recorrência, aplicação
   utils/                o que 2+ módulos usam: types, functions, constants, errors
   server/               base da API: JSON, erros, autenticação HMAC

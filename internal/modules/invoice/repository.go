@@ -65,6 +65,11 @@ func (Repository) GetByChargeForUpdate(ctx context.Context, tx pgx.Tx, chargeID 
 	return scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM invoices WHERE bank_charge_id = $1 FOR UPDATE`, chargeID))
 }
 
+// Get lê uma fatura pelo id sem travar a linha (só para leitura).
+func (Repository) Get(ctx context.Context, tx pgx.Tx, id string) (entities.Invoice, error) {
+	return scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM invoices WHERE id = $1`, id))
+}
+
 // GetForUpdate trava uma fatura pelo id.
 func (Repository) GetForUpdate(ctx context.Context, tx pgx.Tx, id string) (entities.Invoice, error) {
 	return scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM invoices WHERE id = $1 FOR UPDATE`, id))

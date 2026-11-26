@@ -44,6 +44,7 @@ Fora dos módulos:
 
 - **`entities/`:** as entidades e as suas regras (assinatura, fatura, recorrência, aplicação), sem banco nem HTTP. Ficam fora dos módulos porque vários módulos usam a mesma entidade.
 - **`utils/`:** o que 2 ou mais módulos usam: `types.go` (dinheiro, plano, período, política), `functions.go` (datas), `constants.go` (fuso e regras do Pix Automático) e `errors.go`.
+- **O checkout** (`modules/checkout`) é a sessão que a tela de pagamento usa: a aplicação a cria numa rota assinada e a tela a lê e paga nas rotas públicas. O contrato está em [`checkout.md`](checkout.md).
 - **`app/`:** o módulo raiz, como o `AppModule` do Nest. Monta os módulos (`module.go`), junta as rotas (`routes.go`) e roda os consumidores (`worker.go`).
 - **Infraestrutura:** `server/` (base da API), `database/`, `messaging/`, `bank/`, `crypto/`, `config/`, `clock/`, `logging/`.
 
@@ -52,18 +53,18 @@ Fora dos módulos:
 O Go não aceita import circular: se dois pacotes se importam, o build quebra, e não existe um `forwardRef` como no Nest. Por isso os módulos têm uma ordem, e um módulo só importa os que estão abaixo dele:
 
 ```text
-                     app (raiz: importa todos)
-                               │
-              ┌────────────────┼──────────────────┐
-            jobs            payment          notification   delivery
-              └───────┬────────┘                  │
-                subscription                      │
-                      │                           │
-                   autopay ───── application      │
-                      │                           │
-                   invoice                        │
-                      │                           │
-                    event ◄───────────────────────┘
+                        app (raiz: importa todos)
+                                  │
+       ┌──────────────┬───────────┼───────────────┬──────────────┐
+     jobs          payment     checkout      notification    delivery
+       └──────────────┼───────────┘                │
+                subscription                       │
+                      │                            │
+                   autopay ──── application        │
+                      │                            │
+                   invoice                         │
+                      │                            │
+                    event ◄────────────────────────┘
 
         todos importam entities/ e utils/, que não importam nenhum módulo
 ```
