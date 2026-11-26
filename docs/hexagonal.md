@@ -107,7 +107,7 @@ func PlanAutopay(sub Subscription, period utils.Period, now time.Time) AutopaySt
     ...
 ```
 
-Sem banco, sem rede, sem `context`, e a hora entra como parâmetro: o pacote `entities` não lê o relógio sozinho. Por isso o teste dessa regra (`internal/entities/autopay_test.go`) é uma tabela de entradas e saídas que roda em milissegundos.
+Sem banco, sem rede, sem `context`, e a hora entra como parâmetro: o pacote `entities` não lê o relógio sozinho. Por isso o teste dessa regra (`internal/entities/tests/unit/autopay_test.go`) é uma tabela de entradas e saídas que roda em milissegundos.
 
 Esse é o centro do hexágono: quanto mais regra mora em `entities`, mais fácil testar e mais difícil quebrar.
 
@@ -152,7 +152,7 @@ handler := gw.Handler(app.HTTPOptions{...})        // adaptadores de entrada: os
 
 ### 7. O teste troca os adaptadores
 
-Em `internal/app/usecases_test.go` (linha 47) o mesmo `app.New` é chamado com `clock.NewManual(...)`, um relógio que o teste avança, e com o banco simulado. Os casos de uso são os mesmos da produção; só os adaptadores mudaram. É assim que os testes atravessam um trial inteiro, o vencimento e as tentativas do Pix Automático sem esperar dias.
+Em `internal/app/tests/integration/usecases_test.go` (linha 47) o mesmo `app.New` é chamado com `clock.NewManual(...)`, um relógio que o teste avança, e com o banco simulado. Os casos de uso são os mesmos da produção; só os adaptadores mudaram. É assim que os testes atravessam um trial inteiro, o vencimento e as tentativas do Pix Automático sem esperar dias.
 
 ## Onde o gateway não segue o livro
 

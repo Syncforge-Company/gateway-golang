@@ -128,8 +128,10 @@ make docker-run
 |---|---|
 | `make run-api` / `run-relay` / `run-worker` / `run-scheduler` | Roda um programa fora do Docker |
 | `make ctl ARGS="apps list"` | A linha de comando das aplicações |
-| `make test` | Testes de unidade |
-| `make itest` | Todos os testes, com o Postgres e o RabbitMQ do Compose (inclui o ponta a ponta) |
+| `make test` | Testes de unidade (`tests/unit`), sem banco nem fila |
+| `make test-integration` | Testes de integração (`tests/integration`), com o Postgres e o RabbitMQ do Compose |
+| `make test-e2e` | Testes de ponta a ponta (`tests/e2e`) |
+| `make itest` | Todos os testes, com o Postgres e o RabbitMQ do Compose |
 | `make docker-run` | Sobe tudo no Docker |
 | `make down` | Para os containers (os dados ficam nos volumes) |
 | `make help` | Lista todos os comandos |
@@ -215,7 +217,8 @@ internal/               pacotes do projeto (não importáveis de fora)
   messaging/            outbox, inbox e RabbitMQ
   crypto/               segredo cifrado e assinatura HMAC
   config/  clock/  logging/
-  testdb/  e2e/         apoio aos testes de integração e o teste de ponta a ponta
+  testdb/               apoio aos testes de integração (banco novo e migrado)
+tests/e2e/              ponta a ponta: o gateway inteiro com relay, worker e fila
 migrations/             SQL versionado
 deploy/                 Dockerfile, Compose e Caddyfile
 docs/                   arquitetura.md, hexagonal.md e conceitos.md (notas de estudo)
@@ -223,7 +226,15 @@ docs/                   arquitetura.md, hexagonal.md e conceitos.md (notas de es
 
 Os casos de uso de um módulo ficam em `usecase_*.go`, um arquivo por caso, quando o service ficaria grande. A organização e a ordem entre os módulos estão em [`docs/arquitetura.md`](docs/arquitetura.md#organização-do-código).
 
-Cada pacote tem os testes ao lado do código (`arquivo.go` + `arquivo_test.go`).
+Os testes de cada pacote ficam na pasta `tests/` dele, separados pelo que precisam para rodar:
+
+| Pasta | O que testa |
+|---|---|
+| `tests/unit/` | Só o código, sem banco nem fila. Roda em milissegundos. |
+| `tests/integration/` | Com o Postgres ou o RabbitMQ do Compose (repositórios, filas, casos de uso). |
+| `tests/e2e/` | De ponta a ponta: em `internal/app/tests/e2e` a API pelo HTTP; em `tests/e2e`, na raiz, o sistema inteiro com relay, worker e fila. |
+
+Como cada pasta de teste é um pacote separado, os testes só enxergam o que o pacote exporta (nomes com maiúscula), como qualquer outro pacote que o usa.
 
 ## Stack
 

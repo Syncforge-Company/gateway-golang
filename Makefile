@@ -12,7 +12,7 @@ CMDS    := $(notdir $(wildcard cmd/*))
 
 ## help: lista os comandos
 help:
-	@grep -E '^## ' $(MAKEFILE_LIST) | sed 's/## //' | column -t -s ':'
+	@grep -hE '^## ' $(MAKEFILE_LIST) | sed 's/## //' | column -t -s ':'
 
 ## build: compila todos os programas de cmd/ em bin/
 build:
@@ -70,11 +70,19 @@ docker-down: down
 logs:
 	@$(COMPOSE) --profile app --profile dev logs -f
 
-## test: testes de unidade (os de integração se pulam sem banco)
+## test: testes de unidade (as pastas tests/unit, sem banco nem fila)
 test:
-	@go test ./...
+	@go test $$(go list ./... | grep /tests/unit)
 
-## itest: todos os testes, com o Postgres e o RabbitMQ do Compose (um pacote por vez: cada um recria o banco de teste)
+## test-integration: testes de integração (tests/integration), com o Postgres e o RabbitMQ do Compose
+test-integration: up
+	@go test -count=1 -p 1 $$(go list ./... | grep /tests/integration)
+
+## test-e2e: testes de ponta a ponta (tests/e2e), a API inteira e o sistema com relay e worker
+test-e2e: up
+	@go test -count=1 -p 1 $$(go list ./... | grep /tests/e2e)
+
+## itest: todos os testes, com o Postgres e o RabbitMQ do Compose (um pacote por vez, cada um recria o banco de teste)
 itest: up
 	@go test -count=1 -p 1 ./...
 
@@ -87,4 +95,4 @@ vet:
 clean:
 	@rm -rf bin tmp build-errors.log
 
-.PHONY: help build run run-api run-relay run-worker run-scheduler ctl watch up down docker-run docker-down logs test itest vet clean
+.PHONY: help build run run-api run-relay run-worker run-scheduler ctl watch up down docker-run docker-down logs test test-integration test-e2e itest vet clean

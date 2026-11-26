@@ -36,6 +36,7 @@ Separado por módulo, como no NestJS: cada assunto tem a sua pasta em `internal/
 | `controller.go` | As rotas HTTP do módulo. |
 | `consumer.go` | O consumidor da fila do módulo. |
 | `dto.go`, `constants.go`, `functions.go` | JSON das rotas, constantes e funções que só o módulo usa. |
+| `tests/unit/`, `tests/integration/`, `tests/e2e/` | Os testes do módulo, separados pelo que precisam: nada, o Postgres ou o RabbitMQ, ou o sistema inteiro. |
 
 Fora dos módulos:
 

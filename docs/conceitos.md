@@ -140,3 +140,10 @@ Mapa do que mudou de lugar:
 | `internal/outbox`, `internal/inbox`, `internal/platform/rabbitmq` | `internal/messaging/...` |
 | `internal/secretbox`, `internal/hmacsig` | `internal/crypto/...` |
 
+## Testes em pastas separadas
+
+- **`tests/unit`, `tests/integration` e `tests/e2e` em cada pacote:** o tipo do teste fica visível pela pasta, e `make test` roda só os de unidade, que não precisam de banco nem fila. Os de ponta a ponta do sistema inteiro ficam em `tests/e2e`, na raiz.
+- **Uma pasta de teste é um pacote separado:** em Go, o teste numa outra pasta só enxerga o que o pacote exporta (nome com maiúscula), como qualquer código que usa o pacote. Por isso os testes chamam `utils.NextDueDate` e `entities.NewTrial`, e não `NextDueDate` direto. O lado bom: o teste usa o pacote do jeito que o resto do código usa.
+- **O costume do Go é o teste ao lado do arquivo** (`arquivo.go` + `arquivo_test.go`), que deixa testar também as funções internas. Aqui a escolha foi separar por tipo; quando um teste precisar de uma função interna, ela é testada pela função pública que a usa.
+- **Cobertura:** como os testes estão em outro pacote, a medida precisa dizer qual pacote cobrir: `go test -coverpkg=./internal/... ./...`.
+
