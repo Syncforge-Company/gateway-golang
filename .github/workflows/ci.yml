@@ -1,0 +1,80 @@
+# CI do gateway: roda em todo PR e em todo push na main. Três jobs em paralelo:
+# formatação, análise estática e testes de unidade; testes de integração e de ponta a
+# ponta com Postgres e RabbitMQ de verdade; e o build da imagem Docker.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: gofmt, vet e testes de unidade
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Arquivos fora do gofmt:"; echo "$unformatted"; exit 1
+          fi
+      - name: go vet
+        run: go vet ./...
+      - name: testes de unidade (tests/unit)
+        run: go test $(go list ./... | grep /tests/unit)
+
+  integration:
+    name: integração e ponta a ponta
+    runs-on: ubuntu-latest
+    # As mesmas imagens e credenciais de desenvolvimento do deploy/docker-compose.yml.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: gateway_test
+          POSTGRES_USER: gateway
+          POSTGRES_PASSWORD: gateway
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U gateway -d gateway_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      rabbitmq:
+        image: rabbitmq:3.13-management-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: gateway
+          RABBITMQ_DEFAULT_PASS: gateway
+        ports: ["5672:5672"]
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 10s --health-retries 20
+    env:
+      GATEWAY_TEST_DATABASE_URL: postgres://gateway:gateway@localhost:5432/gateway_test?sslmode=disable
+      GATEWAY_TEST_AMQP_URL: amqp://gateway:gateway@localhost:5672/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # Um pacote por vez (-p 1): cada pacote de integração recria o banco de teste.
+      - name: todos os testes (unidade, integração e ponta a ponta)
+        run: go test -count=1 -p 1 ./...
+
+  docker:
+    name: imagem Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: docker build -f deploy/Dockerfile --target gateway -t syncforge-gateway:ci .
