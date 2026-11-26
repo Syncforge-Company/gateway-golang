@@ -16,20 +16,20 @@ type Cents int64
 // String formata em reais: 123456 → "R$ 1.234,56".
 func (c Cents) String() string {
 	sign := ""
-	v := int64(c)
-	if v < 0 {
+	amount := int64(c)
+	if amount < 0 {
 		sign = "-"
-		v = -v
+		amount = -amount
 	}
-	reais := fmt.Sprintf("%d", v/100)
-	var b strings.Builder
+	reais := fmt.Sprintf("%d", amount/100)
+	var grouped strings.Builder
 	for i, r := range reais {
 		if i > 0 && (len(reais)-i)%3 == 0 {
-			b.WriteByte('.')
+			grouped.WriteByte('.')
 		}
-		b.WriteRune(r)
+		grouped.WriteRune(r)
 	}
-	return fmt.Sprintf("%sR$ %s,%02d", sign, b.String(), v%100)
+	return fmt.Sprintf("%sR$ %s,%02d", sign, grouped.String(), amount%100)
 }
 
 // PlanCode é um plano definido pela aplicação ("pro", "plus"). O gateway só confere o
@@ -46,7 +46,7 @@ func ParsePlanCode(s string) (PlanCode, error) {
 	}
 	return PlanCode(s), nil
 }
-
+	
 // Period é de quanto em quanto tempo a assinatura renova.
 type Period string
 
