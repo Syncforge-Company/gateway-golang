@@ -90,11 +90,23 @@ services:
     <<: *gateway
     profiles: ["app"]
     entrypoint: ["/relay"]
+    healthcheck: # o binário confere o próprio batimento (internal/health)
+      test: ["CMD", "/relay", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   worker:
     <<: *gateway
     profiles: ["app"]
     entrypoint: ["/worker"]
+    healthcheck: # o binário confere o próprio batimento (internal/health)
+      test: ["CMD", "/worker", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     depends_on:
       <<: *gateway-deps
       api:
@@ -104,6 +116,12 @@ services:
     <<: *gateway
     profiles: ["app"]
     entrypoint: ["/scheduler"]
+    healthcheck: # o binário confere o próprio batimento (internal/health)
+      test: ["CMD", "/scheduler", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     depends_on:
       <<: *gateway-deps
       api:

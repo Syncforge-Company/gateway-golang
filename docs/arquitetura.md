@@ -24,6 +24,8 @@ Uma imagem, seis programas:
 | `gatewayctl` | Linha de comando da SyncForge para cadastrar e gerir as aplicações. |
 | `devapp` | Faz o papel de uma aplicação em desenvolvimento: confere o HMAC e registra os eventos. |
 
+Todo programa de longa duração tem healthcheck no Compose. A api responde o `/healthz`; o relay, o worker e o scheduler gravam um batimento em `/tmp/<programa>.heartbeat` enquanto o laço deles anda e dá certo, e `<programa> healthcheck` confere se ele é recente (1 min; 3 min no scheduler, que roda a cada minuto). O pacote é o `internal/health`.
+
 ## Organização do código
 
 Separado por módulo, como no NestJS: cada assunto tem a sua pasta em `internal/modules/`, com os arquivos pelo papel.

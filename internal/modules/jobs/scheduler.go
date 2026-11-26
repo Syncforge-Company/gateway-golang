@@ -40,11 +40,12 @@ var Jobs = []Job{
 
 // Scheduler confere as rotinas a cada Tick (um minuto).
 type Scheduler struct {
-	Pool   *pgxpool.Pool
-	Clock  clock.Clock
-	Jobs   []Job
-	Tick   time.Duration
-	Logger *slog.Logger
+	Pool      *pgxpool.Pool
+	Clock     clock.Clock
+	Jobs      []Job
+	Tick      time.Duration
+	Logger    *slog.Logger
+	Heartbeat func() // chamado a cada rodada que deu certo (healthcheck); pode ser nil
 }
 
 // Run confere as rotinas até ctx ser cancelado.
@@ -56,8 +57,12 @@ func (s *Scheduler) Run(ctx context.Context) error {
 	t := time.NewTicker(tick)
 	defer t.Stop()
 	for {
-		if err := s.RunOnce(ctx); err != nil && s.Logger != nil && ctx.Err() == nil {
+		err := s.RunOnce(ctx)
+		if err != nil && s.Logger != nil && ctx.Err() == nil {
 			s.Logger.Error("scheduler: rodada com erro", "err", err)
+		}
+		if err == nil && s.Heartbeat != nil {
+			s.Heartbeat()
 		}
 		select {
 		case <-ctx.Done():

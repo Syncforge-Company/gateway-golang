@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"os/signal"
@@ -16,6 +17,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/config"
 	"github.com/Syncforge-Company/gateway-golang/internal/database"
 	"github.com/Syncforge-Company/gateway-golang/internal/entities"
+	"github.com/Syncforge-Company/gateway-golang/internal/health"
 	"github.com/Syncforge-Company/gateway-golang/internal/logging"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 	"github.com/Syncforge-Company/gateway-golang/internal/modules/delivery"
@@ -25,6 +27,10 @@ import (
 )
 
 func main() {
+	// "worker healthcheck": confere o batimento (a imagem não tem shell nem curl).
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		os.Exit(health.Command("worker", time.Minute))
+	}
 	logger := logging.New(os.Getenv("GATEWAY_LOG_LEVEL"))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -79,6 +85,14 @@ func main() {
 		Notifier:  &notification.Notifier{Apps: gw.Applications, Customers: subscription.Repository{}, Sender: sender},
 		Alert:     notification.AlertFunc(sender, cfg.AlertEmail, "worker", logger),
 	}
+	// Batimento a cada 15 s enquanto a conexão com o RabbitMQ e o banco respondem. Os
+	// consumidores não têm laço próprio para marcar; se um morre, o processo inteiro para.
+	go health.Every(ctx, "worker", 15*time.Second, func(ctx context.Context) error {
+		if conn.IsClosed() {
+			return errors.New("rabbitmq: conexão fechada")
+		}
+		return database.Ping(ctx, pool)
+	})
 	logger.Info("worker rodando")
 	if err := w.Run(ctx); err != nil && ctx.Err() == nil {
 		fail("worker parou", err)
