@@ -68,6 +68,14 @@ func (Repository) LastFor(ctx context.Context, tx pgx.Tx, subID string) (entitie
 		WHERE subscription_id = $1 ORDER BY created_at DESC LIMIT 1`, subID))
 }
 
+// CurrentFor lê, sem travar, a recorrência que descreve o Pix Automático da assinatura:
+// a viva, ou a mais nova quando nenhuma está viva (só para leitura).
+func (Repository) CurrentFor(ctx context.Context, tx pgx.Tx, subID string) (entities.Recurrence, error) {
+	return scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM recurrences
+		WHERE subscription_id = $1
+		ORDER BY status IN ('pending','authorized') DESC, created_at DESC LIMIT 1`, subID))
+}
+
 // GetByBankIDForUpdate acha a recorrência de um aviso do banco.
 func (Repository) GetByBankIDForUpdate(ctx context.Context, tx pgx.Tx, bankID string) (entities.Recurrence, error) {
 	return scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM recurrences WHERE bank_recurrence_id = $1 FOR UPDATE`, bankID))

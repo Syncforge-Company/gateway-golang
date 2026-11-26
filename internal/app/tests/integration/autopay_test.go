@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/bank"
 	"github.com/Syncforge-Company/gateway-golang/internal/entities"
@@ -473,5 +474,32 @@ func TestSubscribeOneOffWhenAutomaticPastDueFails(t *testing.T) {
 	}
 	if n := len(e.sub(e.a, "1").Invoices); n != 1 {
 		t.Fatalf("invoices = %d", n)
+	}
+}
+
+// Ler a assinatura não trava nada: com a linha da assinatura e a da recorrência
+// travadas por outra transação (uma rotina no meio do trabalho), a leitura responde na
+// hora em vez de esperar a outra terminar.
+func TestGetSubscriptionDoesNotWaitForLocks(t *testing.T) {
+	e, _ := autoActive(t)
+	tx, err := e.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SELECT id FROM subscriptions FOR UPDATE`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `SELECT id FROM recurrences FOR UPDATE`); err != nil {
+		t.Fatal(err)
+	}
+	read, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	v, err := e.gw.Subscriptions.GetSubscription(read, e.a, "1")
+	if err != nil {
+		t.Fatalf("a leitura esperou a trava: %v", err)
+	}
+	if v.Autopay == nil || v.Autopay.Status != entities.RecurrenceAuthorized {
+		t.Fatalf("autopay = %+v", v.Autopay)
 	}
 }
