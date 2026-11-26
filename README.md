@@ -193,26 +193,35 @@ curl -X POST localhost:8080/dev/bank/recurrences/<id da recorrência>/authorize 
 ## Estrutura
 
 ```text
-cmd/                 pontos de entrada: um main.go por programa
+cmd/                    pontos de entrada: um main.go por programa
   api/  relay/  worker/  scheduler/  gatewayctl/  devapp/
-internal/            pacotes do projeto (não importáveis de fora)
-  billing/           domínio puro: dinheiro, períodos, datas, assinatura e fatura
-  apps/  secretbox/  aplicações cadastradas e o segredo cifrado de cada uma
-  app/               casos de uso: domínio + transação + outbox
-  store/             repositório no PostgreSQL
-  outbox/  inbox/    garantias de entrega
-  bank/              porta do banco e os seus adaptadores
-  notify/            e-mails
-  webhooks/          entrega dos eventos às aplicações
-  httpapi/  hmacsig/ API HTTP e assinatura das chamadas
-  worker/  clock/    consumidores das filas e o relógio injetável
-  scheduler/         rotinas periódicas com trava distribuída
-  platform/          infraestrutura: postgres, rabbitmq, logging
-  testdb/  e2e/      apoio aos testes de integração e o teste de ponta a ponta
-migrations/          SQL versionado
-deploy/              Dockerfile, Compose e Caddyfile
-docs/                arquitetura.md e conceitos.md (notas de estudo)
+internal/               pacotes do projeto (não importáveis de fora)
+  app/                  módulo raiz: monta os módulos, junta as rotas e roda os consumidores
+  modules/              um módulo por assunto, cada um com service, repository, controller...
+    application/        aplicações cadastradas (inquilinos) e a gatewayctl
+    subscription/       assinatura, teste, cancelar, preço, migração; rotas /v1/customers
+    autopay/            Pix Automático
+    invoice/            faturas e cobranças
+    payment/            webhook do banco e a conferência das cobranças
+    jobs/               rotinas periódicas e o scheduler
+    event/              eventos no outbox
+    notification/       e-mails
+    delivery/           entrega dos eventos às aplicações
+  entities/             entidades e suas regras: assinatura, fatura, recorrência, aplicação
+  utils/                o que 2+ módulos usam: types, functions, constants, errors
+  server/               base da API: JSON, erros, autenticação HMAC
+  bank/                 porta do banco e os seus adaptadores (simulated/)
+  database/             conexão, transação e migrations
+  messaging/            outbox, inbox e RabbitMQ
+  crypto/               segredo cifrado e assinatura HMAC
+  config/  clock/  logging/
+  testdb/  e2e/         apoio aos testes de integração e o teste de ponta a ponta
+migrations/             SQL versionado
+deploy/                 Dockerfile, Compose e Caddyfile
+docs/                   arquitetura.md, hexagonal.md e conceitos.md (notas de estudo)
 ```
+
+Os casos de uso de um módulo ficam em `usecase_*.go`, um arquivo por caso, quando o service ficaria grande. A organização e a ordem entre os módulos estão em [`docs/arquitetura.md`](docs/arquitetura.md#organização-do-código).
 
 Cada pacote tem os testes ao lado do código (`arquivo.go` + `arquivo_test.go`).
 
