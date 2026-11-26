@@ -10,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/postgres"
+	"github.com/Syncforge-Company/gateway-golang/internal/database"
 )
 
 // URL returns the test database URL, skipping the test without it.
@@ -29,7 +29,7 @@ func Fresh(t testing.TB) *pgxpool.Pool {
 	url := URL(t)
 	ctx := context.Background()
 
-	pool, err := postgres.Open(ctx, url)
+	pool, err := database.Open(ctx, url)
 	if err != nil {
 		t.Fatalf("testdb: %v", err)
 	}
@@ -38,7 +38,7 @@ func Fresh(t testing.TB) *pgxpool.Pool {
 	if _, err := pool.Exec(ctx, `DROP SCHEMA public CASCADE; CREATE SCHEMA public;`); err != nil {
 		t.Fatalf("testdb: recriar o schema: %v", err)
 	}
-	if err := postgres.Migrate(ctx, url); err != nil {
+	if err := database.Migrate(ctx, url); err != nil {
 		t.Fatalf("testdb: migrations: %v", err)
 	}
 	return pool

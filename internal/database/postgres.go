@@ -1,10 +1,10 @@
-// Package postgres opens the gateway's connection pool to PostgreSQL.
+// Package database is the connection to PostgreSQL: the pool, the transactions and the migrations.
 //
 // Adapted from go-blueprint's database service, with three changes: pgxpool instead of
 // database/sql (the gateway needs pgx transactions, FOR UPDATE and SKIP LOCKED), one URL
 // instead of six variables, and no singleton, log.Fatal or Service interface: the caller
 // gets a *pgxpool.Pool, owns it and closes it.
-package postgres
+package database
 
 import (
 	"context"

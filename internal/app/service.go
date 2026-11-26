@@ -18,7 +18,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/bank"
 	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/postgres"
+	"github.com/Syncforge-Company/gateway-golang/internal/database"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
 )
 
@@ -107,7 +107,7 @@ type SubscriptionView struct {
 func (s *Service) now() time.Time { return s.Clock.Now() }
 
 func (s *Service) tx(ctx context.Context, fn func(pgx.Tx) error) error {
-	return postgres.WithTx(ctx, s.Pool, fn)
+	return database.WithTx(ctx, s.Pool, fn)
 }
 
 func (s *Service) policy(a apps.Application) billing.Policy { return a.Policy(s.Defaults) }

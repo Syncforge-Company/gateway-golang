@@ -25,11 +25,11 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
 	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
-	"github.com/Syncforge-Company/gateway-golang/internal/hmacsig"
+	"github.com/Syncforge-Company/gateway-golang/internal/crypto/hmacsig"
+	"github.com/Syncforge-Company/gateway-golang/internal/database"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/outbox"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 	"github.com/Syncforge-Company/gateway-golang/internal/notify"
-	"github.com/Syncforge-Company/gateway-golang/internal/outbox"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/postgres"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/rabbitmq"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
 	"github.com/Syncforge-Company/gateway-golang/internal/testdb"
 	"github.com/Syncforge-Company/gateway-golang/internal/webhooks"
@@ -158,7 +158,7 @@ func start(t *testing.T, now time.Time) *gateway {
 		if n.Kind == "recurrence" {
 			key, field = "recurrence.verify", "recurrence_id"
 		}
-		_ = postgres.WithTx(context.Background(), pool, func(tx pgx.Tx) error {
+		_ = database.WithTx(context.Background(), pool, func(tx pgx.Tx) error {
 			_, err := outbox.Add(context.Background(), tx, key, map[string]string{field: n.ID})
 			return err
 		})
@@ -198,7 +198,7 @@ func (g *gateway) waitFor(what string, cond func() bool) {
 
 func (g *gateway) job(name string) {
 	g.t.Helper()
-	err := postgres.WithTx(ctx, g.pool, func(tx pgx.Tx) error {
+	err := database.WithTx(ctx, g.pool, func(tx pgx.Tx) error {
 		_, err := outbox.Add(ctx, tx, "job."+name, map[string]string{"name": name})
 		return err
 	})

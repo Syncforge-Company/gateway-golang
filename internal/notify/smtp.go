@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/rabbitmq"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 )
 
 // SMTPSender sends through an SMTP server (STARTTLS when offered).

@@ -13,8 +13,8 @@ import (
 
 	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
-	"github.com/Syncforge-Company/gateway-golang/internal/hmacsig"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/rabbitmq"
+	"github.com/Syncforge-Company/gateway-golang/internal/crypto/hmacsig"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 )
 
 // Apps is what delivery needs from the registry.

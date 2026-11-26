@@ -10,7 +10,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/cli"
 	"github.com/Syncforge-Company/gateway-golang/internal/config"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/postgres"
+	"github.com/Syncforge-Company/gateway-golang/internal/database"
 )
 
 func main() {
@@ -20,12 +20,12 @@ func main() {
 		fmt.Fprintf(os.Stderr, "configuração inválida: %v\n", err)
 		os.Exit(1)
 	}
-	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
+	pool, err := database.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%v\n", err)
 		os.Exit(1)
 	}
-	if err := postgres.Migrate(ctx, cfg.DatabaseURL); err != nil {
+	if err := database.Migrate(ctx, cfg.DatabaseURL); err != nil {
 		fmt.Fprintf(os.Stderr, "%v\n", err)
 		os.Exit(1)
 	}

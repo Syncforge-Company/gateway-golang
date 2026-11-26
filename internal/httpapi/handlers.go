@@ -16,8 +16,8 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/bank"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
 	"github.com/Syncforge-Company/gateway-golang/internal/billing"
-	"github.com/Syncforge-Company/gateway-golang/internal/outbox"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/postgres"
+	"github.com/Syncforge-Company/gateway-golang/internal/database"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/outbox"
 )
 
 // badRequest is a validation problem, answered with 400 and its message.
@@ -322,7 +322,7 @@ func (s *Server) enqueueVerify(r *http.Request, kind, id string) error {
 	default:
 		return badRequest(fmt.Sprintf("kind inválido: %q (use charge ou recurrence)", kind))
 	}
-	return postgres.WithTx(r.Context(), s.Pool, func(tx pgx.Tx) error {
+	return database.WithTx(r.Context(), s.Pool, func(tx pgx.Tx) error {
 		_, err := outbox.Add(r.Context(), tx, key, payload)
 		return err
 	})

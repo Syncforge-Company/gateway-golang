@@ -11,7 +11,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/hmacsig"
+	"github.com/Syncforge-Company/gateway-golang/internal/crypto/hmacsig"
 )
 
 func main() {

@@ -9,7 +9,7 @@ import (
 
 	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/billing"
-	"github.com/Syncforge-Company/gateway-golang/internal/outbox"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/outbox"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
 )
 

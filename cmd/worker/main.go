@@ -16,10 +16,10 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/config"
+	"github.com/Syncforge-Company/gateway-golang/internal/database"
+	"github.com/Syncforge-Company/gateway-golang/internal/logging"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 	"github.com/Syncforge-Company/gateway-golang/internal/notify"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/logging"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/postgres"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/rabbitmq"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
 	"github.com/Syncforge-Company/gateway-golang/internal/webhooks"
 	"github.com/Syncforge-Company/gateway-golang/internal/worker"
@@ -42,7 +42,7 @@ func main() {
 	if err := apps.ValidatePolicy(defaults); err != nil {
 		fail("política padrão inválida", err)
 	}
-	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
+	pool, err := database.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		fail("banco indisponível", err)
 	}

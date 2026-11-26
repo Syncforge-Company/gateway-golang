@@ -9,7 +9,7 @@ import (
 
 	amqp "github.com/rabbitmq/amqp091-go"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/rabbitmq"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 	"github.com/Syncforge-Company/gateway-golang/internal/testdb"
 )
 

@@ -21,10 +21,10 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/config"
+	"github.com/Syncforge-Company/gateway-golang/internal/database"
 	"github.com/Syncforge-Company/gateway-golang/internal/httpapi"
-	"github.com/Syncforge-Company/gateway-golang/internal/outbox"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/logging"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/postgres"
+	"github.com/Syncforge-Company/gateway-golang/internal/logging"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/outbox"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
 )
 
@@ -50,13 +50,13 @@ func main() {
 		os.Exit(1)
 	}
 
-	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
+	pool, err := database.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		logger.Error("banco indisponível", "err", err)
 		os.Exit(1)
 	}
 	defer pool.Close()
-	if err := postgres.Migrate(ctx, cfg.DatabaseURL); err != nil {
+	if err := database.Migrate(ctx, cfg.DatabaseURL); err != nil {
 		logger.Error("migrations", "err", err)
 		os.Exit(1)
 	}
@@ -71,7 +71,7 @@ func main() {
 		if n.Kind == "recurrence" {
 			key, field = "recurrence.verify", "recurrence_id"
 		}
-		err := postgres.WithTx(context.Background(), pool, func(tx pgx.Tx) error {
+		err := database.WithTx(context.Background(), pool, func(tx pgx.Tx) error {
 			_, err := outbox.Add(context.Background(), tx, key, map[string]string{field: n.ID})
 			return err
 		})

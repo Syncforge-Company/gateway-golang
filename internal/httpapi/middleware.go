@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/apps"
-	"github.com/Syncforge-Company/gateway-golang/internal/hmacsig"
+	"github.com/Syncforge-Company/gateway-golang/internal/crypto/hmacsig"
 )
 
 const (

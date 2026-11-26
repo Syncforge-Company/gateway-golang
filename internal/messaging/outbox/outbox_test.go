@@ -8,8 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	amqp "github.com/rabbitmq/amqp091-go"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/outbox"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/rabbitmq"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/outbox"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 	"github.com/Syncforge-Company/gateway-golang/internal/testdb"
 )
 

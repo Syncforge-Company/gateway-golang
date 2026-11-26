@@ -12,7 +12,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
 	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/billing"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/rabbitmq"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 )
 
 type fakeApps map[string]apps.Application

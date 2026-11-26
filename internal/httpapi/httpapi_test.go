@@ -18,7 +18,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
 	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
-	"github.com/Syncforge-Company/gateway-golang/internal/hmacsig"
+	"github.com/Syncforge-Company/gateway-golang/internal/crypto/hmacsig"
 	"github.com/Syncforge-Company/gateway-golang/internal/httpapi"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
 	"github.com/Syncforge-Company/gateway-golang/internal/testdb"

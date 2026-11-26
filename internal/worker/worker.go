@@ -10,8 +10,8 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 	"github.com/Syncforge-Company/gateway-golang/internal/notify"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/rabbitmq"
 	"github.com/Syncforge-Company/gateway-golang/internal/webhooks"
 )
 

@@ -15,7 +15,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
 	"github.com/Syncforge-Company/gateway-golang/internal/apps"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/rabbitmq"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 	"github.com/Syncforge-Company/gateway-golang/internal/testdb"
 	"github.com/Syncforge-Company/gateway-golang/internal/webhooks"
 )

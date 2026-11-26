@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/rabbitmq"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 )
 
 // Verifier checks charges and recurrences at the bank (app.Service).

@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	amqp "github.com/rabbitmq/amqp091-go"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/inbox"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/inbox"
 )
 
 // ErrPermanent marks an error that no retry will fix (wrap it: fmt.Errorf("...: %w",

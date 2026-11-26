@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/secretbox"
+	"github.com/Syncforge-Company/gateway-golang/internal/crypto/secretbox"
 )
 
 var (

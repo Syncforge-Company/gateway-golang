@@ -17,7 +17,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
 	"github.com/Syncforge-Company/gateway-golang/internal/billing"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/postgres"
+	"github.com/Syncforge-Company/gateway-golang/internal/database"
 )
 
 // Registry is what the API needs from the application registry.
@@ -45,7 +45,7 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"service": "syncforge-gateway", "status": "ok"})
 	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		if err := postgres.Ping(r.Context(), s.Pool); err != nil {
+		if err := database.Ping(r.Context(), s.Pool); err != nil {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "degraded", "database": "down"})
 			return
 		}

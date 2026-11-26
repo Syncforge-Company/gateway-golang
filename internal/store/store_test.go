@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/billing"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/postgres"
+	"github.com/Syncforge-Company/gateway-golang/internal/database"
 	"github.com/Syncforge-Company/gateway-golang/internal/store"
 	"github.com/Syncforge-Company/gateway-golang/internal/testdb"
 )
@@ -24,7 +24,7 @@ var (
 
 func tx(t *testing.T, pool *pgxpool.Pool, fn func(pgx.Tx) error) {
 	t.Helper()
-	if err := postgres.WithTx(ctx, pool, fn); err != nil {
+	if err := database.WithTx(ctx, pool, fn); err != nil {
 		t.Fatalf("tx: %v", err)
 	}
 }
@@ -43,7 +43,7 @@ func TestClaimTrialDocumentTwiceFails(t *testing.T) {
 	pool := testdb.Fresh(t)
 	a := testdb.InsertApp(t, pool, "a")
 	tx(t, pool, func(tx pgx.Tx) error { return st.ClaimTrialDocument(ctx, tx, a, "11122233344", "1") })
-	err := postgres.WithTx(ctx, pool, func(tx pgx.Tx) error {
+	err := database.WithTx(ctx, pool, func(tx pgx.Tx) error {
 		return st.ClaimTrialDocument(ctx, tx, a, "11122233344", "2")
 	})
 	if !errors.Is(err, store.ErrTrialUsed) {
@@ -91,7 +91,7 @@ func TestUpdateSubscriptionStaleVersionConflicts(t *testing.T) {
 	}
 	tx(t, pool, func(tx pgx.Tx) error { return st.UpdateSubscription(ctx, tx, s, old) })
 
-	err := postgres.WithTx(ctx, pool, func(tx pgx.Tx) error { return st.UpdateSubscription(ctx, tx, s, old) })
+	err := database.WithTx(ctx, pool, func(tx pgx.Tx) error { return st.UpdateSubscription(ctx, tx, s, old) })
 	if !errors.Is(err, store.ErrConflict) {
 		t.Fatalf("stale update err = %v, want ErrConflict", err)
 	}
@@ -152,7 +152,7 @@ func TestOneLiveRecurrencePerSubscription(t *testing.T) {
 	tx(t, pool, func(tx pgx.Tx) error { return st.InsertRecurrence(ctx, tx, &first) })
 
 	second := rec()
-	err := postgres.WithTx(ctx, pool, func(tx pgx.Tx) error { return st.InsertRecurrence(ctx, tx, &second) })
+	err := database.WithTx(ctx, pool, func(tx pgx.Tx) error { return st.InsertRecurrence(ctx, tx, &second) })
 	if err == nil {
 		t.Fatal("a second live recurrence was accepted")
 	}

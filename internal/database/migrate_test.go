@@ -1,4 +1,4 @@
-package postgres_test
+package database_test
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/postgres"
+	"github.com/Syncforge-Company/gateway-golang/internal/database"
 	"github.com/Syncforge-Company/gateway-golang/internal/testdb"
 )
 
@@ -25,7 +25,7 @@ func TestWithTxRollsBackOnError(t *testing.T) {
 	ctx := context.Background()
 	boom := errors.New("boom")
 
-	err := postgres.WithTx(ctx, pool, func(tx pgx.Tx) error {
+	err := database.WithTx(ctx, pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `INSERT INTO inbox (consumer, message_id) VALUES ('t', gen_random_uuid())`); err != nil {
 			return err
 		}
@@ -42,7 +42,7 @@ func TestWithTxRollsBackOnError(t *testing.T) {
 
 	func() {
 		defer func() { _ = recover() }()
-		_ = postgres.WithTx(ctx, pool, func(tx pgx.Tx) error {
+		_ = database.WithTx(ctx, pool, func(tx pgx.Tx) error {
 			_, _ = tx.Exec(ctx, `INSERT INTO inbox (consumer, message_id) VALUES ('t', gen_random_uuid())`)
 			panic("panic inside tx")
 		})

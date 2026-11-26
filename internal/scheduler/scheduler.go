@@ -14,8 +14,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
-	"github.com/Syncforge-Company/gateway-golang/internal/outbox"
-	"github.com/Syncforge-Company/gateway-golang/internal/platform/postgres"
+	"github.com/Syncforge-Company/gateway-golang/internal/database"
+	"github.com/Syncforge-Company/gateway-golang/internal/messaging/outbox"
 )
 
 // Job is one routine and how often it runs.
@@ -78,7 +78,7 @@ func (s *Scheduler) RunOnce(ctx context.Context) error {
 // fire takes the routine's lock for the transaction (pg_try_advisory_xact_lock: no
 // waiting, released at commit). Without the lock, another scheduler has it: skip.
 func (s *Scheduler) fire(ctx context.Context, j Job) error {
-	return postgres.WithTx(ctx, s.Pool, func(tx pgx.Tx) error {
+	return database.WithTx(ctx, s.Pool, func(tx pgx.Tx) error {
 		var locked bool
 		if err := tx.QueryRow(ctx, `SELECT pg_try_advisory_xact_lock(hashtext($1))`, "job:"+j.Name).Scan(&locked); err != nil {
 			return fmt.Errorf("scheduler: trava %s: %w", j.Name, err)
