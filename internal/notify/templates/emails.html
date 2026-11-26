@@ -1,0 +1,38 @@
+{{define "layout"}}<!doctype html>
+<html lang="pt-BR"><body style="font-family:Arial,sans-serif;color:#141414;max-width:560px;margin:0 auto;padding:24px">
+<p>Olá, {{.CustomerName}}.</p>
+{{template "body" .}}
+<p style="margin-top:24px"><a href="{{.PanelURL}}">Abrir o {{.AppName}}</a></p>
+<p style="color:#666;font-size:12px">{{.AppName}}. Responda a este e-mail se precisar de ajuda.</p>
+</body></html>{{end}}
+
+{{define "subscription.trial_ending"}}<p>Seu teste grátis do {{.AppName}} termina em {{.Days}} {{if eq .Days 1}}dia{{else}}dias{{end}}, em {{.TrialEnd}}.</p>
+<p>Para continuar usando, assine pelo painel: por Pix Automático (você autoriza uma vez) ou por fatura.</p>{{end}}
+
+{{define "invoice.created"}}{{if .Debit}}<p>A cobrança de {{.Amount}} do {{.AppName}} vai pelo Pix Automático: o débito cai em {{.DueDate}}, sem você fazer nada.</p>
+<p>Deixe saldo na conta nesse dia.</p>{{else}}<p>Sua fatura do {{.AppName}} está disponível: {{.Amount}}, com vencimento em {{.DueDate}}.</p>
+{{if .Pix}}<p><strong>Pix copia e cola:</strong><br><code>{{.Pix}}</code></p>{{end}}
+{{if .BoletoLine}}<p><strong>Boleto:</strong> {{.BoletoLine}}<br><a href="{{.BoletoURL}}">Abrir o boleto</a></p>{{end}}{{end}}{{end}}
+
+{{define "invoice.due_soon"}}<p>Lembrete: a fatura de {{.Amount}} do {{.AppName}} vence em {{.DueDate}}.</p>
+{{if .Debit}}<p>O débito vai pelo Pix Automático nesse dia.</p>{{else}}{{if .Pix}}<p><strong>Pix copia e cola:</strong><br><code>{{.Pix}}</code></p>{{end}}{{end}}{{end}}
+
+{{define "invoice.paid"}}<p>Recebemos o seu pagamento de {{.Amount}} do {{.AppName}}. Obrigado!</p>
+{{if .PeriodEnd}}<p>Sua assinatura está em dia até {{.PeriodEnd}}.</p>{{end}}{{end}}
+
+{{define "invoice.payment_failed"}}<p>O débito de {{.Amount}} do {{.AppName}} pelo Pix Automático não foi feito.</p>
+{{if .NextRetry}}<p>Vamos tentar de novo em {{.NextRetry}}. Deixe saldo na conta.</p>{{else}}<p>As tentativas automáticas acabaram e não haverá nova tentativa. Pague pelo painel para não perder o acesso.</p>{{end}}{{end}}
+
+{{define "subscription.past_due"}}<p>Sua assinatura do {{.AppName}} está com pagamento em atraso.</p>
+<p>Regularize pelo painel para continuar usando.</p>{{end}}
+
+{{define "subscription.canceled"}}<p>Sua assinatura do {{.AppName}} foi cancelada.</p>
+<p>Você pode reassinar a qualquer momento pelo painel.</p>{{end}}
+
+{{define "subscription.reactivated"}}<p>Sua assinatura do {{.AppName}} voltou a ficar ativa. Bem-vindo de volta!</p>{{end}}
+
+{{define "subscription.autopay_revoked"}}<p>A autorização do Pix Automático do {{.AppName}} foi cancelada no seu banco.</p>
+<p>Nenhuma cobrança nova será feita, e a assinatura termina no fim do período pago{{if .PeriodEnd}}, em {{.PeriodEnd}}{{end}}. Para continuar, autorize de novo pelo painel.</p>{{end}}
+
+{{define "autopay.pending"}}<p>O valor da sua assinatura do {{.AppName}} mudou para {{.Price}}.</p>
+<p>Como o Pix Automático autoriza um valor fixo, é preciso autorizar o novo valor pelo painel. Até lá, a próxima cobrança vem como fatura.</p>{{end}}

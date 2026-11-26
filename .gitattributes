@@ -1,0 +1,2 @@
+# Sempre LF, mesmo com core.autocrlf=true: Makefile, Go e scripts quebram com CRLF.
+* text=auto eol=lf

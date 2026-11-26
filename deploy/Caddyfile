@@ -1,0 +1,8 @@
+# HTTPS automatic (Let's Encrypt) in front of the api. The development routes never
+# leave the machine, even if the api were started with the simulated bank.
+{$GATEWAY_DOMAIN} {
+	encode gzip
+	@dev path /dev/*
+	respond @dev 404
+	reverse_proxy api:8080
+}
