@@ -425,3 +425,53 @@ func TestSubscribeAutomaticWhenPastDueFails(t *testing.T) {
 		t.Fatalf("invoices = %d", n)
 	}
 }
+
+// O cliente pediu o Pix Automático (o QR paga o primeiro período) e desistiu: pedir a
+// fatura avulsa cancela o pedido pendente e a fatura automática, e devolve uma fatura
+// Pix de verdade. Antes, a fatura automática voltava como se fosse a avulsa.
+func TestSubscribeOneOffAfterPendingAutomaticSwitches(t *testing.T) {
+	e := newEnv(t, 0)
+	e.clk.Set(at(3, 10))
+	auth := e.subscribeAuto(e.b, "1")
+	if auth.FirstInvoice == nil {
+		t.Fatal("no first invoice")
+	}
+	inv, ch := subscribe(t, e, e.b, "1")
+	if inv.ID == auth.FirstInvoice.ID || inv.Method != entities.MethodPix || ch.ID == auth.FirstInvoice.BankChargeID {
+		t.Fatalf("Subscribe devolveu a fatura automática: %+v", inv)
+	}
+	v := e.sub(e.b, "1")
+	if v.Autopay == nil || v.Autopay.Status != entities.RecurrenceCanceled {
+		t.Fatalf("recorrência pendente não foi cancelada: %+v", v.Autopay)
+	}
+	for _, i := range v.Invoices {
+		if i.ID == auth.FirstInvoice.ID && i.Status != entities.InvoiceCanceled {
+			t.Fatalf("fatura automática continua %s", i.Status)
+		}
+	}
+	if c, _ := e.bank.GetCharge(ctx, auth.FirstInvoice.BankChargeID); c.Status != bank.ChargeCanceled {
+		t.Fatalf("cobrança automática no banco = %s", c.Status)
+	}
+	_ = e.bank.Pay(ch.ID, at(3, 10))
+	e.verify(ch.ID)
+	if s := e.sub(e.b, "1").Subscription; s.Status != entities.StatusActive {
+		t.Fatalf("status depois de pagar a avulsa = %s", s.Status)
+	}
+}
+
+// Em atraso no Pix Automático, as novas tentativas estão rodando: uma fatura avulsa
+// nova seria paga sem renovar o período, então o pedido é recusado.
+func TestSubscribeOneOffWhenAutomaticPastDueFails(t *testing.T) {
+	e, _ := autoActive(t)
+	inv := scheduledInvoice(t, e)
+	e.clk.Set(at(3, 15))
+	_ = e.bank.FailInsufficientFunds(inv.BankChargeID)
+	e.verify(inv.BankChargeID)
+	_, _, err := e.gw.Subscriptions.Subscribe(ctx, e.a, subscription.SubscribeInput{Customer: customer("1", "doc-1"), Plan: "plus", Period: utils.PeriodMonthly, Price: 6000, Method: entities.MethodPix})
+	if !errors.Is(err, utils.ErrInvalidTransition) {
+		t.Fatalf("err = %v", err)
+	}
+	if n := len(e.sub(e.a, "1").Invoices); n != 1 {
+		t.Fatalf("invoices = %d", n)
+	}
+}
