@@ -38,7 +38,7 @@ func newFixture(t *testing.T, simulatedBank bool) *fixture {
 	pool := testdb.Fresh(t)
 	clk := clock.NewManual(time.Now())
 	sim := simulated.New(clk, nil)
-	gw := app.New(app.Deps{Pool: pool, Bank: sim, Clock: clk, MasterKey: [32]byte{5}, Env: "prod",
+	gw := app.New(app.Deps{Pool: pool, Bank: sim, Clock: clk, MasterKey: [32]byte{5}, Env: "prod", CheckoutURL: checkoutURL,
 		Defaults: utils.Policy{TrialDays: 14, InvoiceLeadDays: 5, GraceDays: 3, DueReminderDays: 3, TrialReminderDays: []int{3, 1}}})
 	reg := gw.Applications
 	f := &fixture{t: t, pool: pool, reg: reg, secrets: map[string]string{}}

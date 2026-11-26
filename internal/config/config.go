@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -20,6 +21,7 @@ type Config struct {
 	BankProvider      string // "simulated" por enquanto; "inter" vem na fase 2
 	BankWebhookSecret string
 	SimBankURL        string   // onde o worker e o scheduler alcançam o banco simulado da api
+	CheckoutURL       string   // endereço da tela de checkout: monta a URL das sessões e libera o CORS
 	MasterKey         [32]byte // cifra os segredos das aplicações no banco de dados
 	SMTP              SMTPConfig
 	AlertEmail        string
@@ -64,6 +66,7 @@ func Load() (Config, error) {
 		BankProvider:      envOr("GATEWAY_BANK", "simulated"),
 		BankWebhookSecret: os.Getenv("GATEWAY_BANK_WEBHOOK_SECRET"),
 		SimBankURL:        envOr("GATEWAY_SIM_BANK_URL", "http://localhost:8080/dev/bank/api"),
+		CheckoutURL:       envOr("GATEWAY_CHECKOUT_URL", "http://localhost:4200"),
 		AlertEmail:        os.Getenv("GATEWAY_ALERT_EMAIL"),
 		SMTP: SMTPConfig{
 			Host: os.Getenv("GATEWAY_SMTP_HOST"),
@@ -80,6 +83,10 @@ func Load() (Config, error) {
 		} else {
 			copy(cfg.MasterKey[:], raw)
 		}
+	}
+
+	if u, err := url.Parse(cfg.CheckoutURL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		errs = append(errs, fmt.Errorf("GATEWAY_CHECKOUT_URL precisa ser um endereço http(s)://, veio %q", cfg.CheckoutURL))
 	}
 
 	if cfg.Env != "prod" && cfg.Env != "dev" {

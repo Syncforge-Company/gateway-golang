@@ -104,6 +104,18 @@ func (n NewApplication) Validate(env string) error {
 	return errors.Join(errs...)
 }
 
+// CheckReturnURL confere uma URL de volta do checkout: a mesma regra de https dos
+// endereços da aplicação e o mesmo host do PanelURL, para ninguém usar o checkout para
+// mandar o cliente a outro site.
+func (a Application) CheckReturnURL(raw, env string) error {
+	panel, err := url.Parse(a.PanelURL)
+	u, err2 := url.Parse(raw)
+	if err != nil || err2 != nil || raw == "" || checkURL(raw, env) != nil || !strings.EqualFold(u.Host, panel.Host) {
+		return fmt.Errorf("%w: %q", utils.ErrInvalidReturnURL, raw)
+	}
+	return nil
+}
+
 func checkURL(raw, env string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {

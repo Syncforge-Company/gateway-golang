@@ -28,4 +28,13 @@ var (
 	ErrApplicationNotFound = errors.New("aplicação não encontrada")
 	// ErrSlugTaken quer dizer que outra aplicação já usa o slug.
 	ErrSlugTaken = errors.New("slug já usado por outra aplicação")
+
+	// ErrCheckoutNotFound quer dizer que não há sessão de checkout com esse id.
+	ErrCheckoutNotFound = errors.New("checkout não encontrado")
+	// ErrCheckoutExpired quer dizer que a sessão venceu sem forma de pagamento escolhida.
+	ErrCheckoutExpired = errors.New("checkout expirado")
+	// ErrMethodNotOffered quer dizer que a sessão não oferece essa forma de pagamento.
+	ErrMethodNotOffered = errors.New("forma de pagamento não oferecida neste checkout")
+	// ErrInvalidReturnURL quer dizer que a URL de volta não está no domínio do painel da aplicação.
+	ErrInvalidReturnURL = errors.New("URL de volta fora do domínio da aplicação")
 )

@@ -68,6 +68,11 @@ func (Repository) LastFor(ctx context.Context, tx pgx.Tx, subID string) (entitie
 		WHERE subscription_id = $1 ORDER BY created_at DESC LIMIT 1`, subID))
 }
 
+// Get lê uma recorrência pelo id sem travar a linha (só para leitura).
+func (Repository) Get(ctx context.Context, tx pgx.Tx, id string) (entities.Recurrence, error) {
+	return scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM recurrences WHERE id = $1`, id))
+}
+
 // CurrentFor lê, sem travar, a recorrência que descreve o Pix Automático da assinatura:
 // a viva, ou a mais nova quando nenhuma está viva (só para leitura).
 func (Repository) CurrentFor(ctx context.Context, tx pgx.Tx, subID string) (entities.Recurrence, error) {

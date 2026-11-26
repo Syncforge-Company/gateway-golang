@@ -5,6 +5,7 @@ import (
 
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
+	"github.com/Syncforge-Company/gateway-golang/internal/modules/checkout"
 	"github.com/Syncforge-Company/gateway-golang/internal/modules/payment"
 	"github.com/Syncforge-Company/gateway-golang/internal/modules/subscription"
 	"github.com/Syncforge-Company/gateway-golang/internal/server"
@@ -28,6 +29,7 @@ func (a *App) Handler(o HTTPOptions) http.Handler {
 	srv.RegisterRoutes(mux)
 	(&subscription.Controller{Service: a.Subscriptions, Server: srv}).RegisterRoutes(mux)
 	(&payment.Controller{Server: srv, WebhookSecret: o.WebhookSecret}).RegisterRoutes(mux)
+	(&checkout.Controller{Service: a.Checkout, Server: srv}).RegisterRoutes(mux)
 	if o.Sim != nil {
 		simulated.RegisterDevRoutes(mux, o.Sim, clk)
 	}
