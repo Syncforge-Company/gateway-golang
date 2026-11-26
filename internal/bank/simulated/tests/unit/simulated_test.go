@@ -243,8 +243,14 @@ func TestCancelByPayerFails(t *testing.T) {
 }
 
 func TestRevokeCancelsScheduledCharges(t *testing.T) {
-	b, _, c := scheduled(t, day(3, 5), day(3, 10))
-	recID := "sim-rec-1"
+	b, _, _ := newBank(day(3, 5))
+	r := recurrence(t, b, false)
+	_ = b.Authorize(r.ID)
+	c, err := b.ScheduleCharge(ctx, bank.ScheduleRequest{RecurrenceID: r.ID, InvoiceID: "inv", Amount: 6000, DueDate: day(3, 10)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	recID := r.ID
 	if err := b.Revoke(recID); err != nil {
 		t.Fatal(err)
 	}
@@ -286,5 +292,24 @@ func TestDeclineAndCancelRecurrence(t *testing.T) {
 	}
 	if got, _ := b2.GetRecurrence(ctx, r2.ID); got.Status != bank.RecurrenceCanceled {
 		t.Fatalf("after Cancel: %s", got.Status)
+	}
+}
+
+// O banco simulado vive na memória da api, e o Postgres guarda as faturas com o id da
+// cobrança. Depois de reiniciar a api, um banco novo não pode repetir um id antigo, ou a
+// fatura nova bate no índice único de bank_charge_id.
+func TestIDsDoNotRepeatAfterRestart(t *testing.T) {
+	before, _, _ := newBank(day(3, 1))
+	after, _, _ := newBank(day(3, 1))
+	req := bank.ChargeRequest{InvoiceID: "inv-1", Amount: 6000, DueDate: day(3, 1), Method: entities.MethodPix, Payer: payer}
+	c1, _ := before.CreateCharge(ctx, req)
+	c2, _ := after.CreateCharge(ctx, req)
+	if c1.ID == c2.ID {
+		t.Fatalf("os dois bancos geraram o mesmo id: %s", c1.ID)
+	}
+	r1 := recurrence(t, before, false)
+	r2 := recurrence(t, after, false)
+	if r1.ID == r2.ID {
+		t.Fatalf("os dois bancos geraram a mesma recorrência: %s", r1.ID)
 	}
 }

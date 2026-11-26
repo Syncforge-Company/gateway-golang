@@ -6,6 +6,8 @@ package simulated
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"sync"
@@ -44,6 +46,7 @@ type Bank struct {
 	mu        sync.Mutex
 	clk       clock.Clock
 	notify    func(Notice)
+	run       string // sorteado em New: os ids não se repetem depois de reiniciar a api
 	seq       int
 	charges   map[string]*simCharge
 	recs      map[string]*simRecurrence
@@ -58,13 +61,15 @@ func New(clk clock.Clock, notify func(Notice)) *Bank {
 	if notify == nil {
 		notify = func(Notice) {}
 	}
-	return &Bank{clk: clk, notify: notify, charges: map[string]*simCharge{}, recs: map[string]*simRecurrence{},
+	run := make([]byte, 3)
+	_, _ = rand.Read(run)
+	return &Bank{clk: clk, notify: notify, run: hex.EncodeToString(run), charges: map[string]*simCharge{}, recs: map[string]*simRecurrence{},
 		byOurRec: map[string]string{}, byInvoice: map[string]string{}}
 }
 
 func (b *Bank) nextID(prefix string) string {
 	b.seq++
-	return fmt.Sprintf("sim-%s-%d", prefix, b.seq)
+	return fmt.Sprintf("sim-%s-%s-%d", prefix, b.run, b.seq)
 }
 
 // send entrega os avisos fora da trava: quem recebe pode chamar o banco de volta.
