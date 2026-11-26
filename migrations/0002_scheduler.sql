@@ -1,5 +1,5 @@
 -- +goose Up
--- When each routine last ran (the scheduler publishes job.<name> when it is due).
+-- Quando cada rotina rodou pela última vez (o scheduler publica job.<nome> quando ela vence).
 CREATE TABLE scheduler_runs (
     name        text PRIMARY KEY,
     last_run_at timestamptz NOT NULL

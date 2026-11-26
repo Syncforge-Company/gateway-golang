@@ -6,19 +6,19 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// RecurrenceStatus is where a Pix Automático authorization is.
+// RecurrenceStatus é a situação de uma autorização do Pix Automático.
 type RecurrenceStatus string
 
 const (
-	RecurrencePending    RecurrenceStatus = "pending"    // QR delivered, waiting for the customer
-	RecurrenceAuthorized RecurrenceStatus = "authorized" // the customer authorized in the bank app
-	RecurrenceDeclined   RecurrenceStatus = "declined"   // refused, or the QR expired
-	RecurrenceRevoked    RecurrenceStatus = "revoked"    // the customer revoked it in the bank app
-	RecurrenceCanceled   RecurrenceStatus = "canceled"   // the gateway canceled it
+	RecurrencePending    RecurrenceStatus = "pending"    // QR entregue, esperando o cliente
+	RecurrenceAuthorized RecurrenceStatus = "authorized" // o cliente autorizou no app do banco
+	RecurrenceDeclined   RecurrenceStatus = "declined"   // recusada, ou o QR venceu
+	RecurrenceRevoked    RecurrenceStatus = "revoked"    // o cliente revogou no app do banco
+	RecurrenceCanceled   RecurrenceStatus = "canceled"   // o gateway cancelou
 )
 
-// Recurrence is a Pix Automático authorization for a fixed amount. A subscription has
-// at most one live recurrence (pending or authorized).
+// Recurrence é uma autorização do Pix Automático com valor fixo. Uma assinatura tem no
+// máximo uma recorrência viva (pendente ou autorizada).
 type Recurrence struct {
 	ID               string
 	ApplicationID    string
@@ -28,20 +28,20 @@ type Recurrence struct {
 	Period           utils.Period
 	AmountCents      utils.Cents
 	FirstDueDate     time.Time
-	PayFirstNow      bool // the same QR pays the first period and authorizes the next ones
+	PayFirstNow      bool // o mesmo QR paga o primeiro período e autoriza os próximos
 	Status           RecurrenceStatus
 	ExpiresAt        time.Time
 	AuthorizedAt     *time.Time
 	EndedAt          *time.Time
 }
 
-// Live reports whether the recurrence still counts: pending or authorized.
+// Live diz se a recorrência ainda vale: pendente ou autorizada.
 func (r Recurrence) Live() bool {
 	return r.Status == RecurrencePending || r.Status == RecurrenceAuthorized
 }
 
-// move applies one transition. Repeating it is a no-op (false, nil), so a bank notice
-// that arrives twice changes nothing.
+// move aplica uma transição. Repetir não faz nada (false, nil), então um aviso do
+// banco que chega duas vezes não muda nada.
 func (r *Recurrence) move(to RecurrenceStatus, at time.Time, from ...RecurrenceStatus) (bool, error) {
 	if r.Status == to {
 		return false, nil
@@ -60,27 +60,27 @@ func (r *Recurrence) move(to RecurrenceStatus, at time.Time, from ...RecurrenceS
 	return false, utils.ErrInvalidTransition
 }
 
-// Authorize records that the customer authorized.
+// Authorize registra que o cliente autorizou.
 func (r *Recurrence) Authorize(at time.Time) (bool, error) {
 	return r.move(RecurrenceAuthorized, at, RecurrencePending)
 }
 
-// Decline records that the customer refused.
+// Decline registra que o cliente recusou.
 func (r *Recurrence) Decline(at time.Time) (bool, error) {
 	return r.move(RecurrenceDeclined, at, RecurrencePending)
 }
 
-// Revoke records that the customer revoked an authorization in the bank app.
+// Revoke registra que o cliente revogou uma autorização no app do banco.
 func (r *Recurrence) Revoke(at time.Time) (bool, error) {
 	return r.move(RecurrenceRevoked, at, RecurrenceAuthorized)
 }
 
-// Cancel records that the gateway canceled the recurrence.
+// Cancel registra que o gateway cancelou a recorrência.
 func (r *Recurrence) Cancel(at time.Time) (bool, error) {
 	return r.move(RecurrenceCanceled, at, RecurrencePending, RecurrenceAuthorized)
 }
 
-// ExpireIfDue declines a pending recurrence whose QR is past its validity.
+// ExpireIfDue recusa uma recorrência pendente cujo QR passou da validade.
 func (r *Recurrence) ExpireIfDue(now time.Time) bool {
 	if r.Status != RecurrencePending || now.Before(r.ExpiresAt) {
 		return false

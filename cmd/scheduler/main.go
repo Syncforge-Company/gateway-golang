@@ -1,5 +1,5 @@
-// Command scheduler fires the gateway's periodic routines (it only publishes; the
-// worker runs them).
+// O comando scheduler dispara as rotinas periódicas do gateway (ele só publica; quem
+// roda é o worker).
 package main
 
 import (

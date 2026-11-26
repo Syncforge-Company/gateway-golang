@@ -12,9 +12,9 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// Repository is the SQL of the subscriptions, the trial documents and the reminders
-// sent. Every method receives the transaction: the caller decides what goes together
-// in one commit. Customer data is always filtered by the application of the call.
+// Repository é o SQL das assinaturas, dos documentos que usaram o teste e dos lembretes
+// enviados. Todo método recebe a transação: quem chama decide o que vai junto num
+// commit. Os dados do cliente são sempre filtrados pela aplicação da chamada.
 type Repository struct{}
 
 const columns = `id, application_id, customer_ref, customer_name, document, email, plan, period,
@@ -35,7 +35,7 @@ func list(rows pgx.Rows, err error) ([]entities.Subscription, error) {
 	return database.Collect(rows, err, scan)
 }
 
-// Insert creates the row and sets s.ID.
+// Insert cria a linha e preenche s.ID.
 func (Repository) Insert(ctx context.Context, tx pgx.Tx, s *entities.Subscription) error {
 	err := tx.QueryRow(ctx, `
 		INSERT INTO subscriptions (application_id, customer_ref, customer_name, document, email, plan, period,
@@ -52,20 +52,20 @@ func (Repository) Insert(ctx context.Context, tx pgx.Tx, s *entities.Subscriptio
 	return nil
 }
 
-// GetForUpdate locks the customer's subscription in this application.
+// GetForUpdate trava a assinatura do cliente nesta aplicação.
 func (Repository) GetForUpdate(ctx context.Context, tx pgx.Tx, appID, customerRef string) (entities.Subscription, error) {
 	return scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM subscriptions
 		WHERE application_id = $1 AND customer_ref = $2 FOR UPDATE`, appID, customerRef))
 }
 
-// GetByIDForUpdate locks a subscription found through an invoice or a
-// recurrence (the bank's notices do not know the application: the row does).
+// GetByIDForUpdate trava uma assinatura achada por uma fatura ou uma recorrência (os
+// avisos do banco não sabem a aplicação: a linha sabe).
 func (Repository) GetByIDForUpdate(ctx context.Context, tx pgx.Tx, id string) (entities.Subscription, error) {
 	return scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM subscriptions WHERE id = $1 FOR UPDATE`, id))
 }
 
-// Save writes the subscription if it changed since oldVersion (a use case that
-// changed nothing writes nothing).
+// Save grava a assinatura se ela mudou desde oldVersion (um caso de uso que não mudou
+// nada não grava nada).
 func (r Repository) Save(ctx context.Context, tx pgx.Tx, s entities.Subscription, oldVersion int64) error {
 	if s.Version == oldVersion {
 		return nil
@@ -73,7 +73,7 @@ func (r Repository) Save(ctx context.Context, tx pgx.Tx, s entities.Subscription
 	return r.Update(ctx, tx, s, oldVersion)
 }
 
-// Update saves s if nobody changed it since oldVersion (optimistic lock).
+// Update salva s se ninguém a mudou desde oldVersion (trava otimista).
 func (Repository) Update(ctx context.Context, tx pgx.Tx, s entities.Subscription, oldVersion int64) error {
 	tag, err := tx.Exec(ctx, `
 		UPDATE subscriptions SET customer_name=$3, document=$4, email=$5, plan=$6, period=$7, price_cents=$8,
@@ -92,7 +92,7 @@ func (Repository) Update(ctx context.Context, tx pgx.Tx, s entities.Subscription
 	return nil
 }
 
-// CustomerFor reads the customer's contact (for the e-mails), only in this application.
+// CustomerFor lê o contato do cliente (para os e-mails), só nesta aplicação.
 func (Repository) CustomerFor(ctx context.Context, tx pgx.Tx, appID, customerRef string) (entities.Customer, error) {
 	var c entities.Customer
 	err := tx.QueryRow(ctx, `SELECT customer_ref, customer_name, document, email FROM subscriptions
@@ -100,7 +100,7 @@ func (Repository) CustomerFor(ctx context.Context, tx pgx.Tx, appID, customerRef
 	return c, database.NotFound(err)
 }
 
-// ClaimTrialDocument records the document's trial; a second one is utils.ErrTrialUsed.
+// ClaimTrialDocument registra o teste do documento; um segundo é utils.ErrTrialUsed.
 func (Repository) ClaimTrialDocument(ctx context.Context, tx pgx.Tx, appID, document, customerRef string) error {
 	_, err := tx.Exec(ctx, `INSERT INTO trial_documents (application_id, document, customer_ref) VALUES ($1,$2,$3)`,
 		appID, document, customerRef)
@@ -110,21 +110,21 @@ func (Repository) ClaimTrialDocument(ctx context.Context, tx pgx.Tx, appID, docu
 	return err
 }
 
-// TrialsEndingBefore lists the application's trials ending at or before t.
+// TrialsEndingBefore lista os testes da aplicação que terminam em t ou antes.
 func (Repository) TrialsEndingBefore(ctx context.Context, tx pgx.Tx, appID string, t time.Time) ([]entities.Subscription, error) {
 	return list(tx.Query(ctx, `SELECT `+columns+` FROM subscriptions
 		WHERE application_id = $1 AND status = 'trialing' AND trial_ends_at <= $2 ORDER BY trial_ends_at`, appID, t))
 }
 
-// ActiveDueWithin lists active subscriptions that renew (no cancel requested) with
-// the period ending at or before t.
+// ActiveDueWithin lista as assinaturas ativas que renovam (sem cancelamento pedido) com
+// o período terminando em t ou antes.
 func (Repository) ActiveDueWithin(ctx context.Context, tx pgx.Tx, appID string, t time.Time) ([]entities.Subscription, error) {
 	return list(tx.Query(ctx, `SELECT `+columns+` FROM subscriptions
 		WHERE application_id = $1 AND status = 'active' AND NOT cancel_at_period_end AND current_period_end <= $2
 		ORDER BY current_period_end`, appID, t))
 }
 
-// PastDueBefore lists past-due subscriptions whose open one-off invoice is due before t.
+// PastDueBefore lista as assinaturas em atraso cuja fatura avulsa em aberto vence antes de t.
 func (Repository) PastDueBefore(ctx context.Context, tx pgx.Tx, appID string, t time.Time) ([]entities.Subscription, error) {
 	return list(tx.Query(ctx, `SELECT `+columns+` FROM subscriptions s
 		WHERE s.application_id = $1 AND s.status = 'past_due' AND EXISTS (
@@ -132,13 +132,13 @@ func (Repository) PastDueBefore(ctx context.Context, tx pgx.Tx, appID string, t 
 			AND i.method <> 'automatic' AND i.due_date < $2)`, appID, t))
 }
 
-// EndingPeriodsBefore lists subscriptions that asked to cancel and whose period ended.
+// EndingPeriodsBefore lista as assinaturas que pediram o cancelamento e cujo período terminou.
 func (Repository) EndingPeriodsBefore(ctx context.Context, tx pgx.Tx, appID string, t time.Time) ([]entities.Subscription, error) {
 	return list(tx.Query(ctx, `SELECT `+columns+` FROM subscriptions
 		WHERE application_id = $1 AND cancel_at_period_end AND status <> 'canceled' AND current_period_end <= $2`, appID, t))
 }
 
-// MarkReminderSent records a reminder; false when it was already sent that day.
+// MarkReminderSent registra um lembrete; false quando ele já foi enviado naquele dia.
 func (Repository) MarkReminderSent(ctx context.Context, tx pgx.Tx, subID, kind string, day time.Time) (bool, error) {
 	tag, err := tx.Exec(ctx, `INSERT INTO reminders_sent (subscription_id, kind, day) VALUES ($1,$2,$3)
 		ON CONFLICT DO NOTHING`, subID, kind, utils.LocalDate(day).Format("2006-01-02"))

@@ -19,7 +19,7 @@ func suffix() string {
 	return hex.EncodeToString(b)
 }
 
-// testTopology declares a throwaway topology with 100ms retry TTLs and removes it at the end.
+// testTopology declara uma topologia descartável com esperas de 100ms e a remove no fim.
 func testTopology(t *testing.T) (*amqp.Connection, rabbitmq.Topology, string) {
 	t.Helper()
 	conn, err := amqp.Dial(testdb.AMQPURL(t))

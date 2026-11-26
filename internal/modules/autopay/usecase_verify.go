@@ -13,8 +13,8 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// VerifyRecurrence checks a recurrence at the bank and applies what changed. A
-// repeated notice changes nothing and publishes nothing.
+// VerifyRecurrence confere uma recorrência no banco e aplica o que mudou. Um aviso
+// repetido não muda nada nem publica nada.
 func (s *Service) VerifyRecurrence(ctx context.Context, bankRecurrenceID string) error {
 	return s.tx(ctx, func(tx pgx.Tx) error {
 		rec, err := s.Repo.GetByBankIDForUpdate(ctx, tx, bankRecurrenceID)
@@ -43,7 +43,7 @@ func (s *Service) VerifyRecurrence(ctx context.Context, bankRecurrenceID string)
 			}
 		}
 		if errors.Is(err, utils.ErrInvalidTransition) {
-			return nil // the bank is behind ours (we already ended it): nothing to apply
+			return nil // o banco está atrás do nosso estado (nós já a encerramos): nada a aplicar
 		}
 		if err != nil || !changed {
 			return err
@@ -55,7 +55,7 @@ func (s *Service) VerifyRecurrence(ctx context.Context, bankRecurrenceID string)
 	})
 }
 
-// applyRecurrence moves the subscription after the recurrence changed.
+// applyRecurrence move a assinatura depois que a recorrência mudou.
 func (s *Service) applyRecurrence(ctx context.Context, tx pgx.Tx, rec entities.Recurrence) error {
 	sub, err := s.Subscriptions.GetByIDForUpdate(ctx, tx, rec.SubscriptionID)
 	if err != nil {

@@ -1,5 +1,5 @@
-// Command devapp plays an application during development: it receives the gateway's
-// events, checks the HMAC with the application's secret and logs each one.
+// O comando devapp faz o papel de uma aplicação em desenvolvimento: recebe os eventos
+// do gateway, confere o HMAC com o segredo da aplicação e registra cada um no log.
 package main
 
 import (

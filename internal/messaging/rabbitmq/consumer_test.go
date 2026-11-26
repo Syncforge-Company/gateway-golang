@@ -148,7 +148,7 @@ func TestConsumerSendsToDLQAfterMax(t *testing.T) {
 		return errors.New("sempre falha")
 	})
 	h.publish("33333333-3333-4333-8333-333333333333")
-	// The alert is called right after the message lands in the DLQ: wait for both.
+	// O alerta é chamado logo depois de a mensagem cair na DLQ: espera os dois.
 	waitFor(t, "DLQ and alert", func() bool { return dlqCount(t, h.conn, h.queue) == 1 && h.alerts.Load() == 1 })
 	if calls.Load() != 2 || h.alerts.Load() != 1 {
 		t.Fatalf("calls=%d alerts=%d", calls.Load(), h.alerts.Load())

@@ -13,21 +13,21 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// Recurrences is what the publisher needs to describe the Pix Automático of a
-// subscription (autopay.Repository has it). Declared here, where it is used, so this
-// package does not import the autopay module, which publishes events itself.
+// Recurrences é o que o publicador precisa para descrever o Pix Automático de uma
+// assinatura (o autopay.Repository tem). Declarada aqui, onde é usada, para este pacote
+// não importar o módulo autopay, que publica eventos ele mesmo.
 type Recurrences interface {
 	LiveFor(ctx context.Context, tx pgx.Tx, subID string) (entities.Recurrence, error)
 	LastFor(ctx context.Context, tx pgx.Tx, subID string) (entities.Recurrence, error)
 }
 
-// Publisher puts events in the outbox, in the caller's transaction.
+// Publisher põe os eventos no outbox, na transação de quem chama.
 type Publisher struct {
 	Recurrences Recurrences
 	Clock       clock.Clock
 }
 
-// AutopayOf returns the live recurrence, or the last one; nil when there never was one.
+// AutopayOf devolve a recorrência viva, ou a última; nil quando nunca houve uma.
 func (p *Publisher) AutopayOf(ctx context.Context, tx pgx.Tx, subID string) (*entities.Recurrence, error) {
 	r, err := p.Recurrences.LiveFor(ctx, tx, subID)
 	if errors.Is(err, database.ErrNotFound) {
@@ -42,7 +42,7 @@ func (p *Publisher) AutopayOf(ctx context.Context, tx pgx.Tx, subID string) (*en
 	return &r, nil
 }
 
-// Publish puts one event in the outbox, in the caller's transaction.
+// Publish põe um evento no outbox, na transação de quem chama.
 func (p *Publisher) Publish(ctx context.Context, tx pgx.Tx, a entities.Application, typ string, sub entities.Subscription, inv *entities.Invoice) error {
 	autopay, err := p.AutopayOf(ctx, tx, sub.ID)
 	if err != nil {

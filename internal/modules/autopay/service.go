@@ -1,7 +1,7 @@
-// Package autopay is the Pix Automático: the customer authorizes a fixed amount once
-// and each period the gateway schedules the debit with the bank. Without a valid
-// authorization, or too late for the minimum lead, a period falls back to a one-off
-// invoice. The use cases are in the usecase_*.go files.
+// O pacote autopay é o Pix Automático: o cliente autoriza um valor fixo uma vez e, a
+// cada período, o gateway agenda o débito no banco. Sem uma autorização válida, ou tarde
+// demais para a antecedência mínima, o período cai numa fatura avulsa. Os casos de uso
+// estão nos arquivos usecase_*.go.
 package autopay
 
 import (
@@ -23,9 +23,9 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// Subscriptions is what Pix Automático needs from the subscriptions
-// (subscription.Repository has it). Declared here, where it is used: the subscription
-// module calls this one, so this one cannot import it back.
+// Subscriptions é o que o Pix Automático precisa das assinaturas (o
+// subscription.Repository tem). Declarada aqui, onde é usada: o módulo subscription
+// chama este, então este não pode importá-lo de volta.
 type Subscriptions interface {
 	GetForUpdate(ctx context.Context, tx pgx.Tx, appID, customerRef string) (entities.Subscription, error)
 	GetByIDForUpdate(ctx context.Context, tx pgx.Tx, id string) (entities.Subscription, error)
@@ -33,7 +33,7 @@ type Subscriptions interface {
 	Save(ctx context.Context, tx pgx.Tx, s entities.Subscription, oldVersion int64) error
 }
 
-// Service holds the Pix Automático use cases.
+// Service guarda os casos de uso do Pix Automático.
 type Service struct {
 	Pool          *pgxpool.Pool
 	Repo          Repository
@@ -46,9 +46,9 @@ type Service struct {
 	Defaults      utils.Policy
 }
 
-// Authorization is what the application shows the customer to authorize Pix
-// Automático: the QR, until when it is valid, and the first invoice when the same QR
-// also pays the first period.
+// Authorization é o que a aplicação mostra ao cliente para autorizar o Pix Automático:
+// o QR, até quando ele vale e a primeira fatura, quando o mesmo QR também paga o
+// primeiro período.
 type Authorization struct {
 	Recurrence   entities.Recurrence
 	QR           string
@@ -56,8 +56,8 @@ type Authorization struct {
 	FirstInvoice *entities.Invoice
 }
 
-// SubscribeInput is a customer subscribing with Pix Automático: the application sends
-// the plan, the period and the price.
+// SubscribeInput é um cliente assinando com Pix Automático: a aplicação manda o plano,
+// o período e o preço.
 type SubscribeInput struct {
 	Customer entities.Customer
 	Plan     utils.PlanCode
@@ -78,14 +78,13 @@ func customerNotFound(err error) error {
 	return err
 }
 
-// loadForApp locks the customer's subscription in the application of the call.
+// loadForApp trava a assinatura do cliente na aplicação da chamada.
 func (s *Service) loadForApp(ctx context.Context, tx pgx.Tx, a entities.Application, ref string) (entities.Subscription, error) {
 	sub, err := s.Subscriptions.GetForUpdate(ctx, tx, a.ID, ref)
 	return sub, customerNotFound(err)
 }
 
-// loadOrCreate locks the customer's subscription, creating it (already past any
-// trial) when the customer is new.
+// loadOrCreate trava a assinatura do cliente e a cria (já sem teste) quando o cliente é novo.
 func (s *Service) loadOrCreate(ctx context.Context, tx pgx.Tx, a entities.Application, c entities.Customer, plan utils.PlanCode) (entities.Subscription, error) {
 	sub, err := s.Subscriptions.GetForUpdate(ctx, tx, a.ID, c.Ref)
 	if errors.Is(err, database.ErrNotFound) {
@@ -95,8 +94,8 @@ func (s *Service) loadOrCreate(ctx context.Context, tx pgx.Tx, a entities.Applic
 	return sub, err
 }
 
-// newRecurrence saves a pending recurrence and creates it at the bank. The bank uses
-// our id, so repeating the call after a failed commit returns the same recurrence.
+// newRecurrence grava uma recorrência pendente e a cria no banco. O banco usa o nosso
+// id, então repetir a chamada depois de um commit que falhou devolve a mesma recorrência.
 func (s *Service) newRecurrence(ctx context.Context, tx pgx.Tx, a entities.Application, sub entities.Subscription,
 	plan utils.PlanCode, period utils.Period, amount utils.Cents, start entities.AutopayStart) (Authorization, error) {
 	now := s.now()
@@ -140,7 +139,7 @@ func (s *Service) newRecurrence(ctx context.Context, tx pgx.Tx, a entities.Appli
 	return auth, nil
 }
 
-// pendingAuthorization rebuilds the authorization of a recurrence still waiting.
+// pendingAuthorization remonta a autorização de uma recorrência que ainda espera.
 func (s *Service) pendingAuthorization(ctx context.Context, tx pgx.Tx, rec entities.Recurrence) (Authorization, error) {
 	br, err := s.Bank.GetRecurrence(ctx, rec.BankRecurrenceID)
 	if err != nil {
@@ -155,7 +154,7 @@ func (s *Service) pendingAuthorization(ctx context.Context, tx pgx.Tx, rec entit
 	return auth, nil
 }
 
-// Live returns the live recurrence, or ok=false when there is none.
+// Live devolve a recorrência viva, ou ok=false quando não há.
 func (s *Service) Live(ctx context.Context, tx pgx.Tx, subID string) (entities.Recurrence, bool, error) {
 	rec, err := s.Repo.LiveFor(ctx, tx, subID)
 	if errors.Is(err, database.ErrNotFound) {
@@ -164,8 +163,8 @@ func (s *Service) Live(ctx context.Context, tx pgx.Tx, subID string) (entities.R
 	return rec, err == nil, err
 }
 
-// CancelLive cancels the subscription's live recurrence, at the bank first
-// and then here, with any automatic invoice still open: nothing more is debited.
+// CancelLive cancela a recorrência viva da assinatura, primeiro no banco e depois aqui,
+// junto com qualquer fatura automática ainda em aberto: nada mais é debitado.
 func (s *Service) CancelLive(ctx context.Context, tx pgx.Tx, subID string) error {
 	rec, ok, err := s.Live(ctx, tx, subID)
 	if err != nil || !ok {
@@ -185,9 +184,9 @@ func (s *Service) CancelLive(ctx context.Context, tx pgx.Tx, subID string) error
 	return s.Invoices.CancelOpenAutomatic(ctx, tx, subID)
 }
 
-// Replace swaps the authorized amount after a price change: the old
-// recurrence is canceled at the bank first (never debit the old amount), then a new one
-// waits for the customer. Without a live recurrence, nothing to do.
+// Replace troca o valor autorizado depois de uma mudança de preço: a recorrência antiga
+// é cancelada primeiro no banco (o valor antigo nunca é debitado) e depois uma nova
+// espera o cliente. Sem recorrência viva, não há nada a fazer.
 func (s *Service) Replace(ctx context.Context, tx pgx.Tx, a entities.Application, sub entities.Subscription) (*Authorization, error) {
 	if _, ok, err := s.Live(ctx, tx, sub.ID); err != nil || !ok {
 		return nil, err
@@ -196,7 +195,7 @@ func (s *Service) Replace(ctx context.Context, tx pgx.Tx, a entities.Application
 		return nil, err
 	}
 	start := entities.PlanAutopay(sub, sub.Period, s.now())
-	start.PayNow = false // the period is already paid or invoiced: only authorize
+	start.PayNow = false // o período já está pago ou faturado: só autoriza
 	auth, err := s.newRecurrence(ctx, tx, a, sub, sub.Plan, sub.Period, sub.PriceCents, start)
 	if err != nil {
 		return nil, err
@@ -204,9 +203,8 @@ func (s *Service) Replace(ctx context.Context, tx pgx.Tx, a entities.Application
 	return &auth, nil
 }
 
-// ScheduleRenewal tries the automatic invoice inside a savepoint: if the bank refuses
-// the window or the authorization, the savepoint is undone and the caller falls back
-// to a one-off invoice.
+// ScheduleRenewal tenta a fatura automática dentro de um savepoint: se o banco recusar
+// a janela ou a autorização, o savepoint é desfeito e quem chamou cai numa fatura avulsa.
 func (s *Service) ScheduleRenewal(ctx context.Context, tx pgx.Tx, a entities.Application, sub entities.Subscription, live entities.Recurrence) (bool, error) {
 	sp, err := tx.Begin(ctx)
 	if err != nil {

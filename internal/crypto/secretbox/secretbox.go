@@ -1,6 +1,6 @@
-// Package secretbox seals small secrets at rest with AES-256-GCM. Whoever steals a
-// database dump does not get the applications' secrets without the master key, which
-// lives only on the server.
+// O pacote secretbox cifra segredos pequenos guardados, com AES-256-GCM. Quem roubar
+// um dump do banco não leva os segredos das aplicações sem a chave mestra, que só
+// existe no servidor.
 package secretbox
 
 import (
@@ -11,7 +11,7 @@ import (
 	"fmt"
 )
 
-// Seal encrypts plain with key. The random nonce goes at the start of the result.
+// Seal cifra plain com key. O nonce aleatório vai no começo do resultado.
 func Seal(key [32]byte, plain []byte) ([]byte, error) {
 	gcm, err := newGCM(key)
 	if err != nil {
@@ -24,8 +24,8 @@ func Seal(key [32]byte, plain []byte) ([]byte, error) {
 	return gcm.Seal(nonce, nonce, plain, nil), nil
 }
 
-// Open decrypts what Seal produced. A wrong key or a changed byte is an error (GCM
-// authenticates the content).
+// Open decifra o que o Seal produziu. Chave errada ou um byte alterado é erro (o GCM
+// autentica o conteúdo).
 func Open(key [32]byte, sealed []byte) ([]byte, error) {
 	gcm, err := newGCM(key)
 	if err != nil {

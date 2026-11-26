@@ -12,12 +12,12 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/bank"
 )
 
-// The simulated bank lives in the api's memory, but the worker and the scheduler are
-// other processes. Handler exposes the bank.Provider operations as JSON, and Client is a
-// bank.Provider that calls them: every process sees the same simulated bank, as they
-// would all see the same real bank.
+// O banco simulado vive na memória da api, mas o worker e o scheduler são outros
+// processos. Handler expõe as operações do bank.Provider em JSON, e Client é um
+// bank.Provider que as chama: todo processo vê o mesmo banco simulado, como todos
+// veriam o mesmo banco de verdade.
 
-// errorCodes maps the port's errors to stable codes on the wire.
+// errorCodes traduz os erros da porta em códigos estáveis na comunicação.
 var errorCodes = map[string]error{
 	"not_found":         bank.ErrNotFound,
 	"not_authorized":    bank.ErrNotAuthorized,
@@ -34,7 +34,7 @@ func codeOf(err error) string {
 	return "error"
 }
 
-// Handler serves the bank's operations (mounted by the api under /dev/bank/api/).
+// Handler atende as operações do banco (montado pela api em /dev/bank/api/).
 func Handler(b *Bank) http.Handler {
 	mux := http.NewServeMux()
 	reply := func(w http.ResponseWriter, v any, err error) {
@@ -99,9 +99,9 @@ func Handler(b *Bank) http.Handler {
 	return mux
 }
 
-// Client is a bank.Provider that talks to Handler over HTTP.
+// Client é um bank.Provider que fala com o Handler por HTTP.
 type Client struct {
-	BaseURL string // e.g. http://api:8080/dev/bank/api
+	BaseURL string // por exemplo http://api:8080/dev/bank/api
 	HTTP    *http.Client
 }
 

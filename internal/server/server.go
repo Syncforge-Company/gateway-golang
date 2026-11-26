@@ -1,7 +1,7 @@
-// Package server is the base of the HTTP API: the JSON answers, the validation
-// errors, the map from business errors to HTTP answers, the HMAC authentication of
-// the applications and the health routes. Each module registers its own routes in
-// its controller.go; internal/app puts them together.
+// O pacote server é a base da API HTTP: as respostas em JSON, os erros de validação,
+// o mapa dos erros de negócio para respostas HTTP, a autenticação HMAC das aplicações e
+// as rotas de saúde. Cada módulo registra as próprias rotas no seu controller.go; o
+// internal/app junta todas.
 package server
 
 import (
@@ -19,13 +19,13 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// Applications is what the authentication needs from the application registry.
+// Applications é o que a autenticação precisa do cadastro de aplicações.
 type Applications interface {
 	BySlug(ctx context.Context, slug string) (entities.Application, error)
 	Secret(ctx context.Context, appID string) ([]byte, error)
 }
 
-// Server holds what every controller shares.
+// Server guarda o que todos os controllers compartilham.
 type Server struct {
 	Apps   Applications
 	Pool   *pgxpool.Pool
@@ -33,8 +33,8 @@ type Server struct {
 	Logger *slog.Logger
 }
 
-// RegisterRoutes adds the routes that belong to no module: "/" and the health check.
-// Patterns carry the method and "{$}" means exactly "/".
+// RegisterRoutes adiciona as rotas que não são de nenhum módulo: "/" e o healthcheck.
+// Os padrões levam o método, e "{$}" quer dizer exatamente "/".
 func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		WriteJSON(w, http.StatusOK, map[string]string{"service": "syncforge-gateway", "status": "ok"})
@@ -48,24 +48,24 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	})
 }
 
-// WriteJSON answers with status and body as JSON.
+// WriteJSON responde com o status e o corpo em JSON.
 func WriteJSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(body)
 }
 
-// WriteError answers {"error": code, "message": message}.
+// WriteError responde {"error": code, "message": message}.
 func WriteError(w http.ResponseWriter, status int, code, message string) {
 	WriteJSON(w, status, map[string]string{"error": code, "message": message})
 }
 
-// BadRequest is a validation problem, answered with 400 and its message.
+// BadRequest é um problema de validação, respondido com 400 e a sua mensagem.
 type BadRequest string
 
 func (b BadRequest) Error() string { return string(b) }
 
-// WrapBad turns a parse error into a BadRequest.
+// WrapBad transforma um erro de leitura num BadRequest.
 func WrapBad(err error) error {
 	if err == nil {
 		return nil
@@ -73,7 +73,7 @@ func WrapBad(err error) error {
 	return BadRequest(err.Error())
 }
 
-// Decode reads the JSON body into v.
+// Decode lê o corpo JSON em v.
 func Decode(r *http.Request, v any) error {
 	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
 		return BadRequest("corpo JSON inválido")
@@ -81,8 +81,8 @@ func Decode(r *http.Request, v any) error {
 	return nil
 }
 
-// Invalid answers err and returns true when there is one: 400 for a BadRequest, the
-// business answer otherwise (Fail).
+// Invalid responde err e devolve true quando há um: 400 para um BadRequest, a resposta
+// de negócio nos outros casos (Fail).
 func (s *Server) Invalid(w http.ResponseWriter, r *http.Request, err error) bool {
 	var br BadRequest
 	if errors.As(err, &br) {
@@ -96,8 +96,8 @@ func (s *Server) Invalid(w http.ResponseWriter, r *http.Request, err error) bool
 	return false
 }
 
-// Fail maps a use case error to the HTTP answer. Anything unexpected is a 500 without
-// internal details; the details go to the log only.
+// Fail traduz o erro de um caso de uso na resposta HTTP. Qualquer erro inesperado é um
+// 500 sem detalhes internos; os detalhes vão só para o log.
 func (s *Server) Fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, utils.ErrCustomerNotFound):

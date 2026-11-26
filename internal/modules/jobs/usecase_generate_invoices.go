@@ -12,8 +12,8 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// GenerateDueInvoices creates the next period's invoice for active subscriptions whose
-// period ends within the policy's lead days.
+// GenerateDueInvoices cria a fatura do próximo período das assinaturas ativas cujo
+// período termina dentro da antecedência da política.
 func (s *Service) GenerateDueInvoices(ctx context.Context) error {
 	return s.Apps.ForEach(ctx, s.Defaults, func(a entities.Application, pol utils.Policy) error {
 		limit := utils.AddDays(utils.LocalDate(s.now()), pol.InvoiceLeadDays)
@@ -37,8 +37,8 @@ func (s *Service) GenerateDueInvoices(ctx context.Context) error {
 	})
 }
 
-// createRenewal creates the next period's invoice: automatic when there is an
-// authorized recurrence and still time for the minimum lead, one-off otherwise.
+// createRenewal cria a fatura do próximo período: automática quando há recorrência
+// autorizada e ainda dá tempo da antecedência mínima; avulsa nos outros casos.
 func (s *Service) createRenewal(ctx context.Context, tx pgx.Tx, a entities.Application, sub entities.Subscription) error {
 	live, ok, err := s.Autopay.Live(ctx, tx, sub.ID)
 	if err != nil {

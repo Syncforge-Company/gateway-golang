@@ -9,7 +9,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// ExpireTrials ends the trials whose last day passed.
+// ExpireTrials encerra os testes cujo último dia passou.
 func (s *Service) ExpireTrials(ctx context.Context) error {
 	return s.Apps.ForEach(ctx, s.Defaults, func(a entities.Application, _ utils.Policy) error {
 		now := s.now()
@@ -22,7 +22,7 @@ func (s *Service) ExpireTrials(ctx context.Context) error {
 		return s.eachSub(ctx, subs, func(tx pgx.Tx, sub *entities.Subscription) error {
 			old := sub.Version
 			if err := sub.ExpireTrial(now); err != nil {
-				return nil // no longer trialing: nothing to do
+				return nil // não está mais em teste: nada a fazer
 			}
 			if err := s.Subscriptions.Save(ctx, tx, *sub, old); err != nil {
 				return err

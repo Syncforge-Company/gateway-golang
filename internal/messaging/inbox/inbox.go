@@ -1,5 +1,5 @@
-// Package inbox records which messages each consumer already processed, in the same
-// transaction as the effect: a redelivered message is skipped (idempotent consumer).
+// O pacote inbox registra quais mensagens cada consumidor já processou, na mesma
+// transação do efeito: uma mensagem entregue de novo é pulada (consumidor idempotente).
 package inbox
 
 import (
@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Seen reports whether this consumer already processed the message.
+// Seen diz se este consumidor já processou a mensagem.
 func Seen(ctx context.Context, tx pgx.Tx, consumer, messageID string) (bool, error) {
 	var seen bool
 	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM inbox WHERE consumer = $1 AND message_id = $2)`,
@@ -20,8 +20,8 @@ func Seen(ctx context.Context, tx pgx.Tx, consumer, messageID string) (bool, err
 	return seen, nil
 }
 
-// Mark records that the consumer processed the message. Two consumers racing on the
-// same message collide on the primary key, and the loser's transaction is undone.
+// Mark registra que o consumidor processou a mensagem. Dois consumidores disputando a
+// mesma mensagem batem na chave primária, e a transação de quem perdeu é desfeita.
 func Mark(ctx context.Context, tx pgx.Tx, consumer, messageID string) error {
 	if _, err := tx.Exec(ctx, `INSERT INTO inbox (consumer, message_id) VALUES ($1, $2)`, consumer, messageID); err != nil {
 		return fmt.Errorf("inbox: marcar: %w", err)

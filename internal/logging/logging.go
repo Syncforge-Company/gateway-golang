@@ -1,4 +1,4 @@
-// Package logging builds the JSON logger every program uses.
+// O pacote logging monta o logger em JSON que todo programa usa.
 package logging
 
 import (
@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-// New returns a JSON logger on stdout at the given level ("debug", "info", "warn",
-// "error"); anything else means "info".
+// New devolve um logger em JSON na saída padrão, no nível dado ("debug", "info",
+// "warn", "error"); qualquer outro valor vale "info".
 func New(level string) *slog.Logger {
 	var l slog.Level
 	switch strings.ToLower(level) {

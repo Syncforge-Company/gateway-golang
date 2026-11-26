@@ -11,15 +11,14 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// Controller answers the applications' routes about a customer. Every route is
-// authenticated by HMAC (server.Authenticate); the Pix Automático requests go to the
-// autopay module.
+// Controller atende as rotas das aplicações sobre um cliente. Toda rota é autenticada
+// por HMAC (server.Authenticate); os pedidos do Pix Automático vão para o módulo autopay.
 type Controller struct {
 	Service *Service
 	Server  *server.Server
 }
 
-// RegisterRoutes adds /v1/customers/{ref}/...
+// RegisterRoutes adiciona /v1/customers/{ref}/...
 func (ctl *Controller) RegisterRoutes(mux *http.ServeMux) {
 	ctl.Server.Authed(mux, "POST /v1/customers/{ref}/trial", ctl.trial)
 	ctl.Server.Authed(mux, "POST /v1/customers/{ref}/subscribe", ctl.subscribe)
@@ -194,7 +193,7 @@ func (ctl *Controller) migrate(w http.ResponseWriter, r *http.Request) {
 		Period      string     `json:"period"`
 		PriceCents  int64      `json:"price_cents"`
 		Custom      bool       `json:"custom"`
-		NextDueDate string     `json:"next_due_date"` // YYYY-MM-DD
+		NextDueDate string     `json:"next_due_date"` // AAAA-MM-DD
 	}
 	if ctl.Server.Invalid(w, r, server.Decode(r, &in)) {
 		return

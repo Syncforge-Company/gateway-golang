@@ -12,19 +12,19 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/server"
 )
 
-// Controller receives the bank's webhook. WebhookSecret is the shared secret the bank
-// sends in X-Webhook-Secret.
+// Controller recebe o webhook do banco. WebhookSecret é o segredo combinado que o banco
+// manda em X-Webhook-Secret.
 type Controller struct {
 	Server        *server.Server
 	WebhookSecret string
 }
 
-// RegisterRoutes adds POST /webhooks/bank.
+// RegisterRoutes adiciona POST /webhooks/bank.
 func (ctl *Controller) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /webhooks/bank", ctl.bankWebhook)
 }
 
-// bankWebhook only enqueues a check: the body is never trusted to mark anything paid.
+// bankWebhook só enfileira uma conferência: nunca se confia no corpo para dar nada como pago.
 func (ctl *Controller) bankWebhook(w http.ResponseWriter, r *http.Request) {
 	given := r.Header.Get("X-Webhook-Secret")
 	if ctl.WebhookSecret == "" || subtle.ConstantTimeCompare([]byte(given), []byte(ctl.WebhookSecret)) != 1 {

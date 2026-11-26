@@ -1,6 +1,6 @@
-// Package notification sends the billing e-mails with each application's brand: sender
-// name, reply-to and the application's name in the subject and the text. The
-// templates are embedded in the binary.
+// O pacote notification manda os e-mails de cobrança com a marca de cada aplicação: nome
+// do remetente, responder-para e o nome da aplicação no assunto e no texto. Os modelos
+// ficam embutidos no binário.
 package notification
 
 import (
@@ -27,7 +27,7 @@ var templatesFS embed.FS
 
 var templates = template.Must(template.ParseFS(templatesFS, "templates/*.html"))
 
-// Email is one message. The sending address is the gateway's (GATEWAY_SMTP_FROM).
+// Email é uma mensagem. O endereço de envio é o do gateway (GATEWAY_SMTP_FROM).
 type Email struct {
 	FromName string
 	ReplyTo  string
@@ -36,18 +36,18 @@ type Email struct {
 	HTML     string
 }
 
-// Sender sends an e-mail.
+// Sender manda um e-mail.
 type Sender interface {
 	Send(ctx context.Context, e Email) error
 }
 
-// MemorySender keeps the e-mails (tests and development).
+// MemorySender guarda os e-mails (testes e desenvolvimento).
 type MemorySender struct {
 	mu   sync.Mutex
 	Sent []Email
 }
 
-// Send records the e-mail.
+// Send registra o e-mail.
 func (m *MemorySender) Send(_ context.Context, e Email) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -55,18 +55,18 @@ func (m *MemorySender) Send(_ context.Context, e Email) error {
 	return nil
 }
 
-// All returns a copy of what was sent.
+// All devolve uma cópia do que foi enviado.
 func (m *MemorySender) All() []Email {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return append([]Email(nil), m.Sent...)
 }
 
-// LogSender only logs that an e-mail would go out (SMTP not configured). The address
-// and the content are not logged.
+// LogSender só registra no log que um e-mail sairia (SMTP não configurado). O endereço
+// e o conteúdo não vão para o log.
 type LogSender struct{ Logger *slog.Logger }
 
-// Send logs the subject.
+// Send registra o assunto no log.
 func (l LogSender) Send(_ context.Context, e Email) error {
 	if l.Logger != nil {
 		l.Logger.Info("e-mail não enviado (SMTP não configurado)", "subject", e.Subject)
@@ -74,24 +74,24 @@ func (l LogSender) Send(_ context.Context, e Email) error {
 	return nil
 }
 
-// Apps is what the e-mails need from the registry.
+// Apps é o que os e-mails precisam do cadastro.
 type Apps interface {
 	ByID(ctx context.Context, id string) (entities.Application, error)
 }
 
-// Customers finds the customer's e-mail (events do not carry it).
+// Customers acha o e-mail do cliente (os eventos não o levam).
 type Customers interface {
 	CustomerFor(ctx context.Context, tx pgx.Tx, appID, ref string) (entities.Customer, error)
 }
 
-// Notifier turns events into e-mails.
+// Notifier transforma eventos em e-mails.
 type Notifier struct {
 	Apps      Apps
 	Customers Customers
 	Sender    Sender
 }
 
-// subjects of the events that send an e-mail; %s is the application's name.
+// assuntos dos eventos que mandam e-mail; %s é o nome da aplicação.
 var subjects = map[string]string{
 	"subscription.trial_ending":    "Seu teste do %s está acabando",
 	"invoice.created":              "Sua fatura do %s",
@@ -121,7 +121,7 @@ func formatDate(t *time.Time) string {
 	return utils.LocalDate(*t).Format("02/01/2006")
 }
 
-// HandleEvent sends the e-mail of an event, if that event has one.
+// HandleEvent manda o e-mail de um evento, se esse evento tiver um.
 func (n *Notifier) HandleEvent(ctx context.Context, tx pgx.Tx, msg rabbitmq.Message) error {
 	var ev event.Event
 	if err := json.Unmarshal(msg.Body, &ev); err != nil {

@@ -9,13 +9,13 @@ import (
 )
 
 var (
-	// ErrNotFound means no row in this application (another application's row is "not found" too).
+	// ErrNotFound quer dizer nenhuma linha nesta aplicação (a linha de outra aplicação também é "não encontrada").
 	ErrNotFound = errors.New("não encontrado")
-	// ErrConflict means someone else changed the row first (stale version).
+	// ErrConflict quer dizer que outra transação mudou a linha antes (versão velha).
 	ErrConflict = errors.New("conflito de versão")
 )
 
-// NotFound turns "no rows" into ErrNotFound.
+// NotFound transforma "nenhuma linha" em ErrNotFound.
 func NotFound(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
@@ -23,13 +23,13 @@ func NotFound(err error) error {
 	return err
 }
 
-// IsUniqueViolation reports a unique index refusing the row.
+// IsUniqueViolation diz se um índice único recusou a linha.
 func IsUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
-// NullTime stores a zero time as NULL.
+// NullTime grava uma hora zerada como NULL.
 func NullTime(t time.Time) *time.Time {
 	if t.IsZero() {
 		return nil
@@ -37,7 +37,7 @@ func NullTime(t time.Time) *time.Time {
 	return &t
 }
 
-// FromNull reads a NULL time as the zero time.
+// FromNull lê uma hora NULL como a hora zerada.
 func FromNull(t *time.Time) time.Time {
 	if t == nil {
 		return time.Time{}
@@ -45,7 +45,7 @@ func FromNull(t *time.Time) time.Time {
 	return *t
 }
 
-// EmptyNull stores an empty string as NULL.
+// EmptyNull grava uma string vazia como NULL.
 func EmptyNull(s string) *string {
 	if s == "" {
 		return nil
@@ -53,7 +53,7 @@ func EmptyNull(s string) *string {
 	return &s
 }
 
-// FromNullString reads a NULL string as "".
+// FromNullString lê uma string NULL como "".
 func FromNullString(s *string) string {
 	if s == nil {
 		return ""
@@ -61,7 +61,7 @@ func FromNullString(s *string) string {
 	return *s
 }
 
-// Collect scans every row with scan.
+// Collect lê todas as linhas com scan.
 func Collect[T any](rows pgx.Rows, err error, scan func(pgx.Row) (T, error)) ([]T, error) {
 	if err != nil {
 		return nil, err

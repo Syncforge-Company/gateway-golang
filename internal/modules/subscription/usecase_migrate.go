@@ -12,8 +12,8 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// MigrateInput brings a customer who already pays outside the gateway: an active
-// subscription, no trial, nothing charged until NextDueDate.
+// MigrateInput traz um cliente que já paga fora do gateway: uma assinatura ativa, sem
+// teste, sem nenhuma cobrança até NextDueDate.
 type MigrateInput struct {
 	Customer    entities.Customer
 	Plan        utils.PlanCode
@@ -23,7 +23,7 @@ type MigrateInput struct {
 	NextDueDate time.Time
 }
 
-// Migrate creates the active subscription of an existing customer.
+// Migrate cria a assinatura ativa de um cliente que já existe.
 func (s *Service) Migrate(ctx context.Context, a entities.Application, in MigrateInput) error {
 	due := utils.LocalDate(in.NextDueDate)
 	sub := entities.Subscription{

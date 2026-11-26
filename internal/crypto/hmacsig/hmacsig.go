@@ -1,7 +1,7 @@
-// Package hmacsig signs and verifies the calls between the gateway and the
-// applications, in both directions: X-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret,
-// "<t>.<body>")>. The timestamp inside the signature stops a captured request from
-// being replayed after the window.
+// O pacote hmacsig assina e confere as chamadas entre o gateway e as aplicações, nos
+// dois sentidos: X-Signature: t=<unix>,v1=<hex HMAC-SHA256(segredo, "<t>.<corpo>")>.
+// O horário dentro da assinatura impede que uma requisição capturada seja reenviada
+// depois da janela.
 package hmacsig
 
 import (
@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// ErrInvalid is any signature problem. The reason is not told to the caller.
+// ErrInvalid é qualquer problema na assinatura. O motivo não é contado a quem chamou.
 var ErrInvalid = errors.New("assinatura inválida")
 
 func mac(secret []byte, ts int64, body []byte) []byte {
@@ -25,14 +25,14 @@ func mac(secret []byte, ts int64, body []byte) []byte {
 	return m.Sum(nil)
 }
 
-// Sign returns the X-Signature header value for body at time t.
+// Sign devolve o valor do cabeçalho X-Signature para o corpo no instante t.
 func Sign(secret []byte, t time.Time, body []byte) string {
 	ts := t.Unix()
 	return "t=" + strconv.FormatInt(ts, 10) + ",v1=" + hex.EncodeToString(mac(secret, ts, body))
 }
 
-// Verify checks the header against body, accepting timestamps within window of now
-// (both ways). The comparison is constant-time.
+// Verify confere o cabeçalho com o corpo, aceitando horários dentro da janela em volta
+// de agora (para os dois lados). A comparação leva sempre o mesmo tempo.
 func Verify(secret []byte, header string, body []byte, now time.Time, window time.Duration) error {
 	var ts int64
 	var sig []byte

@@ -9,23 +9,23 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Publisher is what the relay needs from the broker (declared here, where it is used).
+// Publisher é o que o relay precisa do broker (declarado aqui, onde é usado).
 type Publisher interface {
 	Publish(ctx context.Context, exchange, routingKey, messageID string, body []byte, headers map[string]any) error
 }
 
-// Relay reads unpublished rows and publishes them. Several relays can run together:
-// FOR UPDATE SKIP LOCKED gives each one different rows.
+// Relay lê as linhas não publicadas e as publica. Vários relays podem rodar juntos: o
+// FOR UPDATE SKIP LOCKED dá linhas diferentes a cada um.
 type Relay struct {
 	Pool      *pgxpool.Pool
 	Publisher Publisher
-	Exchange  string        // gateway.events in production
-	Batch     int           // rows per transaction (50)
-	Interval  time.Duration // pause when there is nothing to publish (500ms)
+	Exchange  string        // gateway.events em produção
+	Batch     int           // linhas por transação (50)
+	Interval  time.Duration // pausa quando não há nada para publicar (500ms)
 	Logger    *slog.Logger
 }
 
-// Run publishes until ctx is canceled.
+// Run publica até ctx ser cancelado.
 func (r *Relay) Run(ctx context.Context) error {
 	interval := r.Interval
 	if interval == 0 {
@@ -37,7 +37,7 @@ func (r *Relay) Run(ctx context.Context) error {
 			r.Logger.Error("relay: lote não publicado, tento de novo", "err", err)
 		}
 		if n > 0 && err == nil {
-			continue // there may be more waiting
+			continue // pode haver mais esperando
 		}
 		select {
 		case <-ctx.Done():
@@ -47,9 +47,9 @@ func (r *Relay) Run(ctx context.Context) error {
 	}
 }
 
-// PublishBatch publishes up to Batch rows in one transaction and marks them. If any
-// publish fails, the transaction is rolled back and the rows wait for the next try
-// (a row already published may go again: consumers are idempotent).
+// PublishBatch publica até Batch linhas numa transação e as marca. Se alguma
+// publicação falha, a transação é desfeita e as linhas esperam a próxima vez (uma
+// linha já publicada pode ir de novo: os consumidores são idempotentes).
 func (r *Relay) PublishBatch(ctx context.Context) (int, error) {
 	batch := r.Batch
 	if batch == 0 {

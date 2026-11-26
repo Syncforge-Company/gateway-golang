@@ -1,5 +1,5 @@
-// Command worker consumes the gateway's queues: billing routines, payment checks,
-// events to the applications and e-mails.
+// O comando worker consome as filas do gateway: rotinas de cobrança, conferência de
+// pagamentos, eventos para as aplicações e e-mails.
 package main
 
 import (

@@ -11,8 +11,8 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// ApplyFailure handles a failed Pix Automático debit: the subscription becomes past
-// due, and the retries take over.
+// ApplyFailure trata um débito do Pix Automático que falhou: a assinatura fica em
+// atraso e as novas tentativas assumem.
 func (s *Service) ApplyFailure(ctx context.Context, tx pgx.Tx, inv entities.Invoice) error {
 	if !inv.MarkFailed(s.now()) {
 		return nil
@@ -42,8 +42,8 @@ func (s *Service) ApplyFailure(ctx context.Context, tx pgx.Tx, inv entities.Invo
 	return nil
 }
 
-// RetryCharges asks the bank for a new attempt of each failed debit when allowed, and
-// cancels the subscriptions whose attempts are over.
+// RetryCharges pede ao banco uma nova tentativa de cada débito que falhou, quando é
+// permitido, e cancela as assinaturas cujas tentativas acabaram.
 func (s *Service) RetryCharges(ctx context.Context) error {
 	return s.Apps.ForEach(ctx, s.Defaults, func(a entities.Application, _ utils.Policy) error {
 		invs, err := s.listInvoices(ctx, func(tx pgx.Tx) ([]entities.Invoice, error) {
@@ -79,7 +79,7 @@ func (s *Service) RetryCharges(ctx context.Context) error {
 	})
 }
 
-// cancelForFailedDebits ends the subscription after the last attempt failed.
+// cancelForFailedDebits encerra a assinatura depois que a última tentativa falhou.
 func (s *Service) cancelForFailedDebits(ctx context.Context, tx pgx.Tx, a entities.Application, inv entities.Invoice) error {
 	inv.Status = entities.InvoiceCanceled
 	if err := s.Invoices.Repo.Update(ctx, tx, inv); err != nil {
@@ -94,7 +94,7 @@ func (s *Service) cancelForFailedDebits(ctx context.Context, tx pgx.Tx, a entiti
 		_ = sub.MarkPastDue(s.now())
 	}
 	if err := sub.CancelForNonPayment(s.now()); err != nil {
-		return nil // already canceled
+		return nil // já cancelada
 	}
 	if err := s.CancelLive(ctx, tx, sub.ID); err != nil {
 		return err

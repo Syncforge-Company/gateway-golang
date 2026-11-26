@@ -1,9 +1,9 @@
-// Package jobs is the gateway's periodic routines: the scheduler publishes
-// job.<name> when a routine is due (scheduler.go), the worker consumes it
-// (consumer.go) and the routine runs here. Each routine goes through every application
-// with its own policy, and each subscription is handled in its own transaction: one
-// failure does not stop the rest. The routines are in the usecase_*.go files; the Pix
-// Automático ones (retry_charges, expire_authorizations) live in the autopay module.
+// O pacote jobs são as rotinas periódicas do gateway: o scheduler publica job.<nome>
+// quando uma rotina vence (scheduler.go), o worker a consome (consumer.go) e a rotina
+// roda aqui. Cada rotina passa por todas as aplicações com a política de cada uma, e
+// cada assinatura é tratada na sua própria transação: uma falha não para o resto. As
+// rotinas estão nos arquivos usecase_*.go; as do Pix Automático (retry_charges,
+// expire_authorizations) moram no módulo autopay.
 package jobs
 
 import (
@@ -25,7 +25,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// Service holds the routines.
+// Service guarda as rotinas.
 type Service struct {
 	Pool          *pgxpool.Pool
 	Subscriptions subscription.Repository
@@ -43,7 +43,7 @@ func (s *Service) tx(ctx context.Context, fn func(pgx.Tx) error) error {
 	return database.WithTx(ctx, s.Pool, fn)
 }
 
-// listSubs reads a list in a short transaction.
+// listSubs lê uma lista numa transação curta.
 func (s *Service) listSubs(ctx context.Context, fn func(pgx.Tx) ([]entities.Subscription, error)) ([]entities.Subscription, error) {
 	var out []entities.Subscription
 	err := s.tx(ctx, func(tx pgx.Tx) error {
@@ -64,8 +64,8 @@ func (s *Service) listInvoices(ctx context.Context, fn func(pgx.Tx) ([]entities.
 	return out, err
 }
 
-// eachSub locks each subscription again (its state may have changed since the list)
-// and runs fn in its own transaction.
+// eachSub trava cada assinatura de novo (o estado dela pode ter mudado desde a lista)
+// e roda fn na sua própria transação.
 func (s *Service) eachSub(ctx context.Context, subs []entities.Subscription, fn func(tx pgx.Tx, sub *entities.Subscription) error) error {
 	var errs []error
 	for _, listed := range subs {

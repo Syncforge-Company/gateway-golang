@@ -11,13 +11,13 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// StartTrialInput is a customer asking for the free trial.
+// StartTrialInput é um cliente pedindo o teste grátis.
 type StartTrialInput struct {
 	Customer entities.Customer
 	Plan     utils.PlanCode
 }
 
-// StartTrial starts the application's free trial: one per document in each application.
+// StartTrial começa o teste grátis da aplicação: um por documento em cada aplicação.
 func (s *Service) StartTrial(ctx context.Context, a entities.Application, in StartTrialInput) (entities.Subscription, error) {
 	sub, err := entities.NewTrial(a.ID, in.Customer, in.Plan, s.now(), s.policy(a))
 	if err != nil {

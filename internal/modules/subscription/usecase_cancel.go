@@ -8,7 +8,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 )
 
-// RequestCancel ends the subscription at the end of the paid period.
+// RequestCancel encerra a assinatura no fim do período pago.
 func (s *Service) RequestCancel(ctx context.Context, a entities.Application, customerRef string) error {
 	return s.tx(ctx, func(tx pgx.Tx) error {
 		sub, err := s.loadForApp(ctx, tx, a, customerRef)

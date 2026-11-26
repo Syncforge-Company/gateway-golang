@@ -1,6 +1,6 @@
-// Package application is the registry of the SyncForge applications the gateway
-// serves: each one is a tenant with its own secret, events address, e-mail brand and
-// policy. The gatewayctl commands live here too (cli.go).
+// O pacote application é o cadastro das aplicações da SyncForge que o gateway atende:
+// cada uma é um inquilino com o seu segredo, endereço de eventos, marca nos e-mails e
+// política. Os comandos da gatewayctl também moram aqui (cli.go).
 package application
 
 import (
@@ -17,20 +17,20 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// Service registers and reads the applications. Key seals their secrets; Env decides
-// which event addresses are accepted.
+// Service cadastra e lê as aplicações. Key cifra os segredos delas; Env decide quais
+// endereços de eventos são aceitos.
 type Service struct {
 	Repo *Repository
 	Key  [32]byte
 	Env  string
 }
 
-// New builds the service over the pool.
+// New monta o service sobre o pool.
 func New(pool *pgxpool.Pool, key [32]byte, env string) *Service {
 	return &Service{Repo: &Repository{Pool: pool}, Key: key, Env: env}
 }
 
-// Patch changes only the fields that are set.
+// Patch muda só os campos preenchidos.
 type Patch struct {
 	Name               *string
 	EventsURL          *string
@@ -41,8 +41,8 @@ type Patch struct {
 	Overrides          *entities.PolicyOverrides
 }
 
-// newSecret is 32 random bytes in base64url. The application uses this exact string
-// as its HMAC key.
+// newSecret são 32 bytes aleatórios em base64url. A aplicação usa exatamente essa
+// string como chave do HMAC.
 func newSecret() (string, error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
@@ -51,7 +51,7 @@ func newSecret() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
-// Create registers an application and returns its secret, which is shown only now.
+// Create cadastra uma aplicação e devolve o segredo dela, mostrado só agora.
 func (s *Service) Create(ctx context.Context, n entities.NewApplication) (entities.Application, string, error) {
 	if err := n.Validate(s.Env); err != nil {
 		return entities.Application{}, "", err
@@ -71,22 +71,22 @@ func (s *Service) Create(ctx context.Context, n entities.NewApplication) (entiti
 	return a, secret, nil
 }
 
-// List returns every application, never with the secret.
+// List devolve todas as aplicações, nunca com o segredo.
 func (s *Service) List(ctx context.Context) ([]entities.Application, error) {
 	return s.Repo.List(ctx)
 }
 
-// BySlug finds an application by slug.
+// BySlug acha uma aplicação pelo slug.
 func (s *Service) BySlug(ctx context.Context, slug string) (entities.Application, error) {
 	return s.Repo.BySlug(ctx, slug)
 }
 
-// ByID finds an application by id.
+// ByID acha uma aplicação pelo id.
 func (s *Service) ByID(ctx context.Context, id string) (entities.Application, error) {
 	return s.Repo.ByID(ctx, id)
 }
 
-// Secret decrypts the application's HMAC secret.
+// Secret decifra o segredo HMAC da aplicação.
 func (s *Service) Secret(ctx context.Context, appID string) ([]byte, error) {
 	sealed, err := s.Repo.SealedSecret(ctx, appID)
 	if err != nil {
@@ -95,7 +95,7 @@ func (s *Service) Secret(ctx context.Context, appID string) ([]byte, error) {
 	return secretbox.Open(s.Key, sealed)
 }
 
-// RotateSecret replaces the secret and returns the new one, shown only now.
+// RotateSecret troca o segredo e devolve o novo, mostrado só agora.
 func (s *Service) RotateSecret(ctx context.Context, slug string) (string, error) {
 	secret, err := newSecret()
 	if err != nil {
@@ -111,7 +111,7 @@ func (s *Service) RotateSecret(ctx context.Context, slug string) (string, error)
 	return secret, nil
 }
 
-// Update applies the patch, validating the result as a whole.
+// Update aplica o patch e valida o resultado como um todo.
 func (s *Service) Update(ctx context.Context, slug string, p Patch) (entities.Application, error) {
 	cur, err := s.Repo.BySlug(ctx, slug)
 	if err != nil {
@@ -158,13 +158,13 @@ func mergeOverrides(cur, p entities.PolicyOverrides) entities.PolicyOverrides {
 	return cur
 }
 
-// SetActive activates or deactivates an application.
+// SetActive ativa ou desativa uma aplicação.
 func (s *Service) SetActive(ctx context.Context, slug string, active bool) error {
 	return s.Repo.SetActive(ctx, slug, active)
 }
 
-// ForEach runs fn for every application with its effective policy and joins the
-// errors, so one application's failure does not stop the others.
+// ForEach roda fn para cada aplicação com a sua política efetiva e junta os erros, para
+// a falha de uma aplicação não parar as outras.
 func (s *Service) ForEach(ctx context.Context, defaults utils.Policy, fn func(entities.Application, utils.Policy) error) error {
 	all, err := s.Repo.List(ctx)
 	if err != nil {

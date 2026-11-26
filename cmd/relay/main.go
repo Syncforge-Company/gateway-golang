@@ -1,4 +1,4 @@
-// Command relay publishes the outbox to RabbitMQ (transactional outbox).
+// O comando relay publica o outbox no RabbitMQ (outbox transacional).
 package main
 
 import (

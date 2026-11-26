@@ -1,5 +1,5 @@
-// Command gatewayctl is the SyncForge's command line to register and manage the
-// applications served by the gateway. Example: gatewayctl apps list
+// O comando gatewayctl é a linha de comando da SyncForge para cadastrar e gerir as
+// aplicações atendidas pelo gateway. Exemplo: gatewayctl apps list
 package main
 
 import (

@@ -26,8 +26,8 @@ func TestMarkPaidIsIdempotent(t *testing.T) {
 }
 
 func TestMarkPaidAfterCancelStillRecords(t *testing.T) {
-	// The bank confirmed the money: a canceled invoice that gets paid is recorded as
-	// paid, never lost (anti-goal "suspender quem pagou").
+	// O banco confirmou o dinheiro: uma fatura cancelada que é paga fica registrada como
+	// paga, nunca se perde (anti-objetivo "suspender quem pagou").
 	inv := openInvoice(MethodBoleto, date(2027, 3, 10))
 	inv.Status = InvoiceCanceled
 	changed, err := inv.MarkPaid(noonManaus(2027, 3, 20))

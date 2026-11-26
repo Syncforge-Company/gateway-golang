@@ -7,7 +7,7 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
-// Dial connects to RabbitMQ. The error names the host, never the password.
+// Dial conecta ao RabbitMQ. O erro diz o host, nunca a senha.
 func Dial(rawURL string) (*amqp.Connection, error) {
 	conn, err := amqp.Dial(rawURL)
 	if err != nil {

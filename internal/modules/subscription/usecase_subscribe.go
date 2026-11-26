@@ -13,18 +13,18 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// SubscribeInput is a customer subscribing: the application sends the plan, the
-// period and the price (the gateway has no price table).
+// SubscribeInput é um cliente assinando: a aplicação manda o plano, o período e o preço
+// (o gateway não tem tabela de preços).
 type SubscribeInput struct {
 	Customer entities.Customer
 	Plan     utils.PlanCode
 	Period   utils.Period
 	Price    utils.Cents
-	Method   entities.Method // pix or boleto (Pix Automático is autopay.SubscribeAutomatic)
+	Method   entities.Method // pix ou boleto (o Pix Automático é autopay.SubscribeAutomatic)
 }
 
-// Subscribe creates a one-off invoice due today and its charge at the bank. If an
-// invoice is already open, it is returned instead of a second one.
+// Subscribe cria uma fatura avulsa que vence hoje e a cobrança dela no banco. Se já
+// houver uma fatura em aberto, ela é devolvida em vez de uma segunda.
 func (s *Service) Subscribe(ctx context.Context, a entities.Application, in SubscribeInput) (entities.Invoice, bank.Charge, error) {
 	var inv entities.Invoice
 	var ch bank.Charge

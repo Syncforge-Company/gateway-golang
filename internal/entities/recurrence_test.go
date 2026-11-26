@@ -44,7 +44,7 @@ func TestRecurrenceTransitions(t *testing.T) {
 		if err != nil || !changed || r.Status != c.want {
 			t.Errorf("%s: changed=%v err=%v status=%s", c.name, changed, err, r.Status)
 		}
-		// The same transition again is a no-op.
+		// A mesma transição de novo não faz nada.
 		changed, err = c.do(&r)
 		if err != nil || changed {
 			t.Errorf("%s repeated: changed=%v err=%v", c.name, changed, err)

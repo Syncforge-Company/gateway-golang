@@ -10,8 +10,8 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// ChangePayMethod switches an active subscription between Pix Automático and one-off
-// invoices, from the next period on.
+// ChangePayMethod troca uma assinatura ativa entre o Pix Automático e as faturas
+// avulsas, a partir do próximo período.
 func (s *Service) ChangePayMethod(ctx context.Context, a entities.Application, customerRef string, to entities.PayMethod) (*Authorization, error) {
 	var auth *Authorization
 	err := s.tx(ctx, func(tx pgx.Tx) error {

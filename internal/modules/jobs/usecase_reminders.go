@@ -11,8 +11,8 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// SendReminders publishes subscription.trial_ending on the policy's days and
-// invoice.due_soon DueReminderDays before the due date, each at most once a day.
+// SendReminders publica subscription.trial_ending nos dias da política e
+// invoice.due_soon DueReminderDays antes do vencimento, cada um no máximo uma vez por dia.
 func (s *Service) SendReminders(ctx context.Context) error {
 	return s.Apps.ForEach(ctx, s.Defaults, func(a entities.Application, pol utils.Policy) error {
 		today := utils.LocalDate(s.now())

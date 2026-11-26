@@ -11,8 +11,8 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 )
 
-// Repository is the SQL of the recurrences table (Pix Automático authorizations).
-// Every method receives the transaction.
+// Repository é o SQL da tabela recurrences (autorizações do Pix Automático). Todo
+// método recebe a transação.
 type Repository struct{}
 
 const columns = `id, application_id, subscription_id, bank_recurrence_id, plan, period, amount_cents,
@@ -31,8 +31,8 @@ func list(rows pgx.Rows, err error) ([]entities.Recurrence, error) {
 	return database.Collect(rows, err, scan)
 }
 
-// Insert creates the row and sets r.ID. A second live recurrence for the
-// same subscription violates the unique index.
+// Insert cria a linha e preenche r.ID. Uma segunda recorrência viva para a mesma
+// assinatura viola o índice único.
 func (Repository) Insert(ctx context.Context, tx pgx.Tx, r *entities.Recurrence) error {
 	err := tx.QueryRow(ctx, `
 		INSERT INTO recurrences (application_id, subscription_id, bank_recurrence_id, plan, period, amount_cents,
@@ -46,7 +46,7 @@ func (Repository) Insert(ctx context.Context, tx pgx.Tx, r *entities.Recurrence)
 	return nil
 }
 
-// Update saves the recurrence.
+// Update salva a recorrência.
 func (Repository) Update(ctx context.Context, tx pgx.Tx, r entities.Recurrence) error {
 	_, err := tx.Exec(ctx, `UPDATE recurrences SET bank_recurrence_id=$2, status=$3, authorized_at=$4, ended_at=$5,
 		updated_at=now() WHERE id = $1`, r.ID, database.EmptyNull(r.BankRecurrenceID), r.Status, r.AuthorizedAt, r.EndedAt)
@@ -56,30 +56,30 @@ func (Repository) Update(ctx context.Context, tx pgx.Tx, r entities.Recurrence) 
 	return nil
 }
 
-// LiveFor returns the subscription's pending or authorized recurrence.
+// LiveFor devolve a recorrência pendente ou autorizada da assinatura.
 func (Repository) LiveFor(ctx context.Context, tx pgx.Tx, subID string) (entities.Recurrence, error) {
 	return scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM recurrences
 		WHERE subscription_id = $1 AND status IN ('pending','authorized') FOR UPDATE`, subID))
 }
 
-// LastFor returns the subscription's newest recurrence, live or not.
+// LastFor devolve a recorrência mais nova da assinatura, viva ou não.
 func (Repository) LastFor(ctx context.Context, tx pgx.Tx, subID string) (entities.Recurrence, error) {
 	return scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM recurrences
 		WHERE subscription_id = $1 ORDER BY created_at DESC LIMIT 1`, subID))
 }
 
-// GetByBankIDForUpdate finds the recurrence of a bank notice.
+// GetByBankIDForUpdate acha a recorrência de um aviso do banco.
 func (Repository) GetByBankIDForUpdate(ctx context.Context, tx pgx.Tx, bankID string) (entities.Recurrence, error) {
 	return scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM recurrences WHERE bank_recurrence_id = $1 FOR UPDATE`, bankID))
 }
 
-// PendingExpiredBefore lists the application's pending QRs past validity.
+// PendingExpiredBefore lista os QRs pendentes da aplicação que passaram da validade.
 func (Repository) PendingExpiredBefore(ctx context.Context, tx pgx.Tx, appID string, t time.Time) ([]entities.Recurrence, error) {
 	return list(tx.Query(ctx, `SELECT `+columns+` FROM recurrences
 		WHERE application_id = $1 AND status = 'pending' AND expires_at <= $2`, appID, t))
 }
 
-// AllLive lists every live recurrence known to the bank (for the daily check).
+// AllLive lista todas as recorrências vivas que o banco conhece (para a conferência diária).
 func (Repository) AllLive(ctx context.Context, tx pgx.Tx) ([]entities.Recurrence, error) {
 	return list(tx.Query(ctx, `SELECT `+columns+` FROM recurrences
 		WHERE status IN ('pending','authorized') AND bank_recurrence_id IS NOT NULL`))

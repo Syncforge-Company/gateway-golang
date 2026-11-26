@@ -1,6 +1,6 @@
-// Package payment is what happens when the bank says something about a charge: the
-// webhook only enqueues a check (controller.go), the worker asks the bank's API
-// (consumer.go) and the service applies it. The notice's body is never trusted.
+// O pacote payment é o que acontece quando o banco diz algo sobre uma cobrança: o
+// webhook só enfileira uma conferência (controller.go), o worker pergunta à API do banco
+// (consumer.go) e o service aplica o resultado. Nunca se confia no corpo do aviso.
 package payment
 
 import (
@@ -24,7 +24,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// Service applies what the bank says about a charge.
+// Service aplica o que o banco diz sobre uma cobrança.
 type Service struct {
 	Pool          *pgxpool.Pool
 	Invoices      *invoice.Service
@@ -42,8 +42,8 @@ func (s *Service) tx(ctx context.Context, fn func(pgx.Tx) error) error {
 	return database.WithTx(ctx, s.Pool, fn)
 }
 
-// VerifyCharge checks a charge at the bank and applies what changed. It is what a bank
-// notice triggers: the notice's body is never trusted, the bank's API is.
+// VerifyCharge confere uma cobrança no banco e aplica o que mudou. É o que um aviso do
+// banco dispara: nunca se confia no corpo do aviso, e sim na API do banco.
 func (s *Service) VerifyCharge(ctx context.Context, chargeID string) error {
 	return s.tx(ctx, func(tx pgx.Tx) error {
 		inv, err := s.Invoices.Repo.GetByChargeForUpdate(ctx, tx, chargeID)
@@ -67,8 +67,8 @@ func (s *Service) VerifyCharge(ctx context.Context, chargeID string) error {
 	})
 }
 
-// applyPayment marks the invoice paid and moves the subscription. A repeated notice
-// changes nothing and publishes nothing.
+// applyPayment marca a fatura como paga e move a assinatura. Um aviso repetido não muda
+// nada nem publica nada.
 func (s *Service) applyPayment(ctx context.Context, tx pgx.Tx, inv entities.Invoice, ch bank.Charge) error {
 	paidAt := s.now()
 	if ch.PaidAt != nil {
@@ -98,9 +98,9 @@ func (s *Service) applyPayment(ctx context.Context, tx pgx.Tx, inv entities.Invo
 		if sub.Status == entities.StatusCanceled {
 			typ = "subscription.reactivated"
 		}
-		// The period starts at the invoice's start (the trial's end, when the first Pix
-		// Automático payment came early) or today, whichever is later: a late payment
-		// starts a new cycle today.
+		// O período começa no início da fatura (o fim do teste, quando o primeiro pagamento do
+		// Pix Automático veio antes) ou hoje, o que for mais tarde: um pagamento atrasado
+		// começa um ciclo novo hoje.
 		start := utils.LocalDate(inv.PeriodStart)
 		if today := utils.LocalDate(paidAt); today.After(start) {
 			start = today
@@ -109,8 +109,8 @@ func (s *Service) applyPayment(ctx context.Context, tx pgx.Tx, inv entities.Invo
 			return err
 		}
 	case entities.StatusActive, entities.StatusPastDue:
-		// Renew only with the invoice of the current period; another one (paid twice,
-		// or very late) is recorded as paid and moves nothing.
+		// Só renova com a fatura do período atual; outra (paga duas vezes, ou muito atrasada)
+		// fica registrada como paga e não move nada.
 		if utils.LocalDate(inv.PeriodStart).Equal(utils.LocalDate(sub.CurrentPeriodEnd)) {
 			if err := sub.Renew(paidAt); err != nil {
 				return err

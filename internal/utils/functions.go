@@ -6,20 +6,20 @@ import (
 	"time"
 )
 
-// LocalDate returns midnight in Manaus of the day t falls on there.
+// LocalDate devolve a meia-noite, em Manaus, do dia em que t cai lá.
 func LocalDate(t time.Time) time.Time {
 	l := t.In(Manaus)
 	return time.Date(l.Year(), l.Month(), l.Day(), 0, 0, 0, 0, Manaus)
 }
 
-// AddDays moves a date by n calendar days (Manaus has no daylight saving time).
+// AddDays move uma data em n dias de calendário (Manaus não tem horário de verão).
 func AddDays(d time.Time, n int) time.Time {
 	return d.AddDate(0, 0, n)
 }
 
-// NextDueDate is the due date after prev, at midnight in Manaus: one month or one
-// year later, on anchorDay, limited to the last day of a shorter month. The anchor
-// keeps a subscription that started on the 31st coming back to the 31st.
+// NextDueDate é o vencimento depois de prev, à meia-noite em Manaus: um mês ou um ano
+// depois, no anchorDay, limitado ao último dia de um mês mais curto. A âncora faz uma
+// assinatura que começou no dia 31 voltar ao 31.
 func NextDueDate(prev time.Time, p Period, anchorDay int) time.Time {
 	l := LocalDate(prev)
 	year, month := l.Year(), l.Month()
@@ -43,8 +43,8 @@ func daysIn(year int, month time.Month) int {
 	return time.Date(year, month+1, 0, 0, 0, 0, 0, time.UTC).Day()
 }
 
-// DaysBetween counts calendar days in Manaus from the day of from to the day of to
-// (negative when to is earlier).
+// DaysBetween conta dias de calendário em Manaus do dia de from até o dia de to
+// (negativo quando to vem antes).
 func DaysBetween(from, to time.Time) int {
 	a, b := LocalDate(from), LocalDate(to)
 	ua := time.Date(a.Year(), a.Month(), a.Day(), 0, 0, 0, 0, time.UTC)
@@ -52,7 +52,7 @@ func DaysBetween(from, to time.Time) int {
 	return int(ub.Sub(ua).Hours() / 24)
 }
 
-// NewUUID makes a version 4 UUID (event ids).
+// NewUUID gera um UUID versão 4 (os ids dos eventos).
 func NewUUID() string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)

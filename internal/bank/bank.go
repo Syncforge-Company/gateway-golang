@@ -1,6 +1,6 @@
-// Package bank is the port to the bank: the application layer only knows the Provider
-// interface. The simulated adapter serves development and tests; the Inter adapter
-// comes in phases 2 and 3 without touching the application.
+// O pacote bank é a porta para o banco de pagamento: os casos de uso só conhecem a
+// interface Provider. O adaptador simulado serve ao desenvolvimento e aos testes; o do
+// Inter vem nas fases 2 e 3 sem mexer nos casos de uso.
 package bank
 
 import (
@@ -13,57 +13,57 @@ import (
 )
 
 var (
-	// ErrNotFound means the bank does not know the id.
+	// ErrNotFound quer dizer que o banco não conhece o id.
 	ErrNotFound = errors.New("banco: não encontrado")
-	// ErrNotAuthorized means the recurrence is not authorized, so nothing can be scheduled.
+	// ErrNotAuthorized quer dizer que a recorrência não está autorizada, então nada pode ser agendado.
 	ErrNotAuthorized = errors.New("banco: recorrência não autorizada")
-	// ErrOutsideWindow means the due date is outside the 2–10 days the regulation allows.
+	// ErrOutsideWindow quer dizer que o vencimento está fora dos 2 a 10 dias que o regulamento permite.
 	ErrOutsideWindow = errors.New("banco: vencimento fora da antecedência permitida (2 a 10 dias)")
-	// ErrRetryNotAllowed means no new attempt is allowed now.
+	// ErrRetryNotAllowed quer dizer que nenhuma nova tentativa é permitida agora.
 	ErrRetryNotAllowed = errors.New("banco: nova tentativa não permitida")
 )
 
-// Payer is who pays.
+// Payer é quem paga.
 type Payer struct {
 	Name     string
 	Document string
 	Email    string
 }
 
-// ChargeRequest asks for a one-off charge (Pix with due date, or boleto with Pix).
+// ChargeRequest pede uma cobrança avulsa (Pix com vencimento, ou boleto com Pix).
 type ChargeRequest struct {
 	InvoiceID   string
 	Amount      utils.Cents
 	DueDate     time.Time
 	Method      entities.Method
-	Description string // carries the application's name, so the customer recognizes it
+	Description string // leva o nome da aplicação, para o cliente reconhecer
 	Payer       Payer
 }
 
-// ChargeStatus is where a charge is at the bank.
+// ChargeStatus é a situação de uma cobrança no banco.
 type ChargeStatus string
 
 const (
 	ChargePending  ChargeStatus = "pending"
 	ChargePaid     ChargeStatus = "paid"
-	ChargeFailed   ChargeStatus = "failed" // Pix Automático debit failed
+	ChargeFailed   ChargeStatus = "failed" // o débito do Pix Automático falhou
 	ChargeCanceled ChargeStatus = "canceled"
 )
 
-// Charge is a charge as the bank sees it.
+// Charge é uma cobrança como o banco a vê.
 type Charge struct {
 	ID            string
 	Status        ChargeStatus
 	Amount        utils.Cents
 	PaidAt        *time.Time
-	FailureReason string // insufficient_funds or canceled_by_payer
+	FailureReason string // insufficient_funds ou canceled_by_payer
 	PixCopyPaste  string
 	BoletoLine    string
 	BoletoURL     string
 }
 
-// RecurrenceRequest asks for a Pix Automático recurrence. RecurrenceID is ours: the
-// bank uses it to never create two for the same request.
+// RecurrenceRequest pede uma recorrência do Pix Automático. RecurrenceID é nosso: o
+// banco o usa para nunca criar duas para o mesmo pedido.
 type RecurrenceRequest struct {
 	RecurrenceID string
 	Amount       utils.Cents
@@ -74,7 +74,7 @@ type RecurrenceRequest struct {
 	Payer        Payer
 }
 
-// BankRecurrenceStatus is where a recurrence is at the bank.
+// BankRecurrenceStatus é a situação de uma recorrência no banco.
 type BankRecurrenceStatus string
 
 const (
@@ -85,8 +85,8 @@ const (
 	RecurrenceCanceled   BankRecurrenceStatus = "canceled"
 )
 
-// Recurrence is a recurrence as the bank sees it. FirstChargeID exists only when the
-// QR also pays the first period.
+// Recurrence é uma recorrência como o banco a vê. FirstChargeID só existe quando o QR
+// também paga o primeiro período.
 type Recurrence struct {
 	ID              string
 	Status          BankRecurrenceStatus
@@ -95,7 +95,7 @@ type Recurrence struct {
 	ExpiresAt       time.Time
 }
 
-// ScheduleRequest schedules the debit of one period on an authorized recurrence.
+// ScheduleRequest agenda o débito de um período numa recorrência autorizada.
 type ScheduleRequest struct {
 	RecurrenceID string
 	InvoiceID    string
@@ -103,7 +103,7 @@ type ScheduleRequest struct {
 	DueDate      time.Time
 }
 
-// Provider is everything the gateway asks of a bank.
+// Provider é tudo o que o gateway pede a um banco.
 type Provider interface {
 	CreateCharge(ctx context.Context, req ChargeRequest) (Charge, error)
 	GetCharge(ctx context.Context, id string) (Charge, error)

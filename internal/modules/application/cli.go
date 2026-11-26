@@ -1,8 +1,8 @@
 package application
 
-// The gatewayctl command line: the SyncForge registers and manages its applications
-// with it. The logic lives here, testable with args, stdout and stderr; cmd/gatewayctl
-// only wires it up.
+// A linha de comando gatewayctl: com ela a SyncForge cadastra e gerencia as suas
+// aplicações. A lógica mora aqui, testável com args, stdout e stderr; o cmd/gatewayctl
+// só faz a ligação.
 
 import (
 	"context"
@@ -29,14 +29,14 @@ const usage = `uso: gatewayctl <comando>
   apps activate <slug>
 `
 
-// Exit codes: 0 success, 1 runtime error, 2 wrong usage.
+// Códigos de saída: 0 sucesso, 1 erro na execução, 2 uso errado.
 const (
 	exitOK    = 0
 	exitError = 1
 	exitUsage = 2
 )
 
-// RunCLI executes one command and returns the process exit code.
+// RunCLI executa um comando e devolve o código de saída do processo.
 func RunCLI(ctx context.Context, args []string, stdout, stderr io.Writer, reg *Service) int {
 	if len(args) < 2 || args[0] != "apps" {
 		fmt.Fprint(stderr, usage)
@@ -97,7 +97,7 @@ func withSlug(rest []string, fn func(string) error) error {
 	return fn(rest[0])
 }
 
-// appFlags declares the flags shared by create and update.
+// appFlags declara as flags que o create e o update compartilham.
 type appFlags struct {
 	fs                                                         *flag.FlagSet
 	slug, name, eventsURL, senderName, replyTo, panelURL, desc string
@@ -123,7 +123,7 @@ func newAppFlags(name string) *appFlags {
 	return f
 }
 
-// set reports which flags were given, so update changes only those.
+// set diz quais flags foram passadas, para o update mudar só essas.
 func (f *appFlags) set() map[string]bool {
 	given := map[string]bool{}
 	f.fs.Visit(func(fl *flag.Flag) { given[fl.Name] = true })

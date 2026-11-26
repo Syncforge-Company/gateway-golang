@@ -7,14 +7,14 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" driver for database/sql, which goose uses
+	_ "github.com/jackc/pgx/v5/stdlib" // registra o driver "pgx" no database/sql, que o goose usa
 	"github.com/pressly/goose/v3"
 
 	"github.com/Syncforge-Company/gateway-golang/migrations"
 )
 
-// Migrate applies the embedded migrations that are still missing. It runs at the
-// api's startup, so a deploy brings its schema with it.
+// Migrate aplica as migrations embutidas que ainda faltam. Roda na partida da api,
+// então um deploy leva o seu schema junto.
 func Migrate(ctx context.Context, url string) error {
 	db, err := sql.Open("pgx", url)
 	if err != nil {
@@ -32,8 +32,8 @@ func Migrate(ctx context.Context, url string) error {
 	return nil
 }
 
-// WithTx runs fn inside a transaction: commit when fn returns nil, rollback when it
-// returns an error or panics (the panic goes on after the rollback).
+// WithTx roda fn dentro de uma transação: commit quando fn devolve nil, rollback
+// quando devolve erro ou entra em pânico (o pânico segue depois do rollback).
 func WithTx(ctx context.Context, pool *pgxpool.Pool, fn func(pgx.Tx) error) (err error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {

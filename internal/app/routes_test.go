@@ -56,7 +56,7 @@ func newFixture(t *testing.T, simulatedBank bool) *fixture {
 	return f
 }
 
-// call sends a request signed as slug (with signer's secret when different).
+// call manda uma requisição assinada como slug (com o segredo de signer quando é outro).
 func (f *fixture) call(method, path, slug, signer string, body any) (int, map[string]any, string) {
 	f.t.Helper()
 	var raw []byte
@@ -263,8 +263,8 @@ func TestErrorsDoNotLeakInternals(t *testing.T) {
 	}
 }
 
-// The customer's e-mail goes into the e-mail headers: anything that is not one plain
-// address (line breaks, display names, lists) is refused.
+// O e-mail do cliente vai para os cabeçalhos do e-mail: qualquer coisa que não seja um
+// endereço simples (quebra de linha, nome de exibição, lista) é recusada.
 func TestInvalidCustomerEmailIs400(t *testing.T) {
 	f := newFixture(t, false)
 	for _, email := range []string{"f@loja.example\r\nBcc: alvo@example.com", "Fulano <f@loja.example>", "a@b.example, c@d.example", "sem-arroba"} {

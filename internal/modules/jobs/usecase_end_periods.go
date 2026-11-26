@@ -9,7 +9,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// EndCanceledPeriods cancels the subscriptions that asked to cancel once their period ends.
+// EndCanceledPeriods cancela as assinaturas que pediram o cancelamento, quando o período delas termina.
 func (s *Service) EndCanceledPeriods(ctx context.Context) error {
 	return s.Apps.ForEach(ctx, s.Defaults, func(a entities.Application, _ utils.Policy) error {
 		now := s.now()

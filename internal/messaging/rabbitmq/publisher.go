@@ -9,14 +9,14 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
-// Publisher publishes with publisher confirms: Publish returns only after the broker
-// says it took the message.
+// Publisher publica com confirmação do broker: Publish só volta depois de o broker
+// dizer que recebeu a mensagem.
 type Publisher struct {
 	mu sync.Mutex
 	ch *amqp.Channel
 }
 
-// NewPublisher opens a channel in confirm mode.
+// NewPublisher abre um canal no modo de confirmação.
 func NewPublisher(conn *amqp.Connection) (*Publisher, error) {
 	ch, err := conn.Channel()
 	if err != nil {
@@ -29,7 +29,7 @@ func NewPublisher(conn *amqp.Connection) (*Publisher, error) {
 	return &Publisher{ch: ch}, nil
 }
 
-// Publish sends one persistent JSON message and waits for the broker's confirmation.
+// Publish manda uma mensagem JSON persistente e espera a confirmação do broker.
 func (p *Publisher) Publish(ctx context.Context, exchange, routingKey, messageID string, body []byte, headers map[string]any) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -53,7 +53,7 @@ func (p *Publisher) Publish(ctx context.Context, exchange, routingKey, messageID
 	return nil
 }
 
-// Close closes the channel.
+// Close fecha o canal.
 func (p *Publisher) Close() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()

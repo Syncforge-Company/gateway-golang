@@ -45,8 +45,8 @@ func (e *env) verify(chargeID string) {
 	e.run("verify charge", func(c context.Context) error { return e.gw.Payments.VerifyCharge(c, chargeID) })
 }
 
-// autoActive: A's customer 1 starts the trial on 01/03 (ends 15/03), asks for Pix
-// Automático on 05/03 and authorizes: active, first debit on 15/03.
+// autoActive: o cliente 1 de A começa o teste em 01/03 (termina em 15/03), pede o Pix
+// Automático em 05/03 e autoriza: ativa, com o primeiro débito em 15/03.
 func autoActive(t *testing.T) (*env, autopay.Authorization) {
 	t.Helper()
 	e := newEnv(t, 0)
@@ -57,7 +57,7 @@ func autoActive(t *testing.T) (*env, autopay.Authorization) {
 	return e, auth
 }
 
-// scheduledInvoice runs the invoice routine on 10/03 and returns the automatic invoice.
+// scheduledInvoice roda a rotina de faturas em 10/03 e devolve a fatura automática.
 func scheduledInvoice(t *testing.T, e *env) entities.Invoice {
 	t.Helper()
 	e.clk.Set(at(3, 10))
@@ -408,8 +408,8 @@ func TestRequestCancelCancelsRecurrence(t *testing.T) {
 	}
 }
 
-// A past-due customer pays the open invoice; asking for Pix Automático there would
-// create a second invoice whose payment does not renew the subscription.
+// Um cliente em atraso paga a fatura em aberto; pedir o Pix Automático nessa hora
+// criaria uma segunda fatura, cujo pagamento não renova a assinatura.
 func TestSubscribeAutomaticWhenPastDueFails(t *testing.T) {
 	e := newEnv(t, 0)
 	e.migrate(e.a, "1", date(4, 10))

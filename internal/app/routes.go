@@ -10,14 +10,14 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/server"
 )
 
-// HTTPOptions are the API's settings that are not the modules'.
+// HTTPOptions são as configurações da API que não são dos módulos.
 type HTTPOptions struct {
-	WebhookSecret string          // shared with the bank, checked on /webhooks/bank
-	Sim           *simulated.Bank // set only with the simulated bank: only then /dev/bank exists
-	Clock         clock.Clock     // checks the signatures' time; nil means the real clock
+	WebhookSecret string          // combinado com o banco, conferido em /webhooks/bank
+	Sim           *simulated.Bank // só com o banco simulado: só então existe o /dev/bank
+	Clock         clock.Clock     // confere o horário das assinaturas; nil quer dizer o relógio de verdade
 }
 
-// Handler puts every module's routes on one mux.
+// Handler junta as rotas de todos os módulos num mux só.
 func (a *App) Handler(o HTTPOptions) http.Handler {
 	clk := o.Clock
 	if clk == nil {

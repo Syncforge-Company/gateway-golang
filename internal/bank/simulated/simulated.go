@@ -1,7 +1,7 @@
-// Package simulated is an in-memory bank for development and tests. It is a real
-// adapter, not a test mock: it refuses what the bank would refuse (a charge outside
-// the 2–10 day window, a retry beyond what the Pix Automático allows), and it sends
-// the same notices a real bank would, through the notify function.
+// O pacote simulated é um banco em memória para o desenvolvimento e os testes. É um
+// adaptador de verdade, não um mock de teste: recusa o que o banco recusaria (uma
+// cobrança fora da janela de 2 a 10 dias, uma nova tentativa além do que o Pix
+// Automático permite) e manda os mesmos avisos que um banco de verdade, pela função notify.
 package simulated
 
 import (
@@ -17,10 +17,10 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// Notice is what the bank's webhook would say: "something changed on this charge or
-// recurrence, come and check".
+// Notice é o que o webhook do banco diria: "algo mudou nesta cobrança ou recorrência,
+// venha conferir".
 type Notice struct {
-	Kind string // "charge" or "recurrence"
+	Kind string // "charge" ou "recurrence"
 	ID   string
 }
 
@@ -31,7 +31,7 @@ type simCharge struct {
 	dueDate      time.Time
 	retries      int
 	failedAt     time.Time
-	first        bool // the immediate payment of a "pay now and authorize" QR
+	first        bool // o pagamento imediato de um QR de "pagar agora e autorizar"
 }
 
 type simRecurrence struct {
@@ -39,7 +39,7 @@ type simRecurrence struct {
 	ourID string
 }
 
-// Bank is safe for concurrent use.
+// Bank pode ser usado por várias goroutines ao mesmo tempo.
 type Bank struct {
 	mu        sync.Mutex
 	clk       clock.Clock
@@ -47,13 +47,13 @@ type Bank struct {
 	seq       int
 	charges   map[string]*simCharge
 	recs      map[string]*simRecurrence
-	byOurRec  map[string]string // our recurrence id → bank id
-	byInvoice map[string]string // invoice id → scheduled charge id
+	byOurRec  map[string]string // id da nossa recorrência → id no banco
+	byInvoice map[string]string // id da fatura → id da cobrança agendada
 }
 
 var _ bank.Provider = (*Bank)(nil)
 
-// New creates an empty bank. notify may be nil.
+// New cria um banco vazio. notify pode ser nil.
 func New(clk clock.Clock, notify func(Notice)) *Bank {
 	if notify == nil {
 		notify = func(Notice) {}
@@ -67,7 +67,7 @@ func (b *Bank) nextID(prefix string) string {
 	return fmt.Sprintf("sim-%s-%d", prefix, b.seq)
 }
 
-// send delivers notices outside the lock: the receiver may call the bank back.
+// send entrega os avisos fora da trava: quem recebe pode chamar o banco de volta.
 func (b *Bank) send(notices ...Notice) {
 	for _, n := range notices {
 		b.notify(n)
@@ -86,14 +86,14 @@ func (b *Bank) newCharge(invoiceID string, amount utils.Cents, due time.Time, me
 	return c
 }
 
-// CreateCharge creates a one-off charge.
+// CreateCharge cria uma cobrança avulsa.
 func (b *Bank) CreateCharge(_ context.Context, req bank.ChargeRequest) (bank.Charge, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.newCharge(req.InvoiceID, req.Amount, req.DueDate, req.Method).Charge, nil
 }
 
-// GetCharge returns the charge.
+// GetCharge devolve a cobrança.
 func (b *Bank) GetCharge(_ context.Context, id string) (bank.Charge, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -104,7 +104,7 @@ func (b *Bank) GetCharge(_ context.Context, id string) (bank.Charge, error) {
 	return c.Charge, nil
 }
 
-// CancelCharge cancels a charge not yet paid.
+// CancelCharge cancela uma cobrança ainda não paga.
 func (b *Bank) CancelCharge(_ context.Context, id string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -119,8 +119,8 @@ func (b *Bank) CancelCharge(_ context.Context, id string) error {
 	return nil
 }
 
-// CreateRecurrence creates the recurrence and its authorization QR (and the first
-// charge, when the QR also pays). The same RecurrenceID returns the same recurrence.
+// CreateRecurrence cria a recorrência e o seu QR de autorização (e a primeira cobrança,
+// quando o QR também paga). O mesmo RecurrenceID devolve a mesma recorrência.
 func (b *Bank) CreateRecurrence(_ context.Context, req bank.RecurrenceRequest) (bank.Recurrence, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -144,14 +144,14 @@ func (b *Bank) CreateRecurrence(_ context.Context, req bank.RecurrenceRequest) (
 	return r.Recurrence, nil
 }
 
-// expire declines a pending recurrence past its validity (the bank does it on its own).
+// expire recusa uma recorrência pendente que passou da validade (o banco faz isso sozinho).
 func (b *Bank) expire(r *simRecurrence) {
 	if r.Status == bank.RecurrencePending && !b.clk.Now().Before(r.ExpiresAt) {
 		r.Status = bank.RecurrenceDeclined
 	}
 }
 
-// GetRecurrence returns the recurrence.
+// GetRecurrence devolve a recorrência.
 func (b *Bank) GetRecurrence(_ context.Context, id string) (bank.Recurrence, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -171,7 +171,7 @@ func (b *Bank) cancelPendingCharges(recID string) {
 	}
 }
 
-// CancelRecurrence ends a pending or authorized recurrence and its pending charges.
+// CancelRecurrence encerra uma recorrência pendente ou autorizada e as cobranças pendentes dela.
 func (b *Bank) CancelRecurrence(_ context.Context, id string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -186,8 +186,8 @@ func (b *Bank) CancelRecurrence(_ context.Context, id string) error {
 	return nil
 }
 
-// ScheduleCharge schedules a period's debit: only on an authorized recurrence and with
-// the due date 2 to 10 days ahead (Manaus dates). The same invoice returns the same charge.
+// ScheduleCharge agenda o débito de um período: só numa recorrência autorizada e com o
+// vencimento de 2 a 10 dias à frente (datas de Manaus). A mesma fatura devolve a mesma cobrança.
 func (b *Bank) ScheduleCharge(_ context.Context, req bank.ScheduleRequest) (bank.Charge, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -212,8 +212,8 @@ func (b *Bank) ScheduleCharge(_ context.Context, req bank.ScheduleRequest) (bank
 	return c.Charge, nil
 }
 
-// RetryCharge requests a new attempt of a failed debit: one per day after the
-// failure, at most 3, up to 7 days after the due date.
+// RetryCharge pede uma nova tentativa de um débito que falhou: uma por dia depois da
+// falha, no máximo 3, até 7 dias depois do vencimento.
 func (b *Bank) RetryCharge(_ context.Context, chargeID string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -233,10 +233,10 @@ func (b *Bank) RetryCharge(_ context.Context, chargeID string) error {
 	return nil
 }
 
-// --- commands for development and tests: what the customer or the bank would do ---
+// --- comandos para desenvolvimento e testes: o que o cliente ou o banco fariam ---
 
-// Pay pays a pending charge. Paying the first charge of a "pay and authorize" QR also
-// authorizes its recurrence.
+// Pay paga uma cobrança pendente. Pagar a primeira cobrança de um QR de "pagar e
+// autorizar" também autoriza a recorrência dele.
 func (b *Bank) Pay(chargeID string, at time.Time) error {
 	b.mu.Lock()
 	c, ok := b.charges[chargeID]
@@ -279,12 +279,12 @@ func (b *Bank) fail(chargeID, reason string) error {
 	return nil
 }
 
-// FailInsufficientFunds fails a pending debit for lack of funds.
+// FailInsufficientFunds faz um débito pendente falhar por falta de saldo.
 func (b *Bank) FailInsufficientFunds(chargeID string) error {
 	return b.fail(chargeID, "insufficient_funds")
 }
 
-// CancelByPayer fails a scheduled debit the customer canceled in the bank app.
+// CancelByPayer faz falhar um débito agendado que o cliente cancelou no app do banco.
 func (b *Bank) CancelByPayer(chargeID string) error { return b.fail(chargeID, "canceled_by_payer") }
 
 func (b *Bank) moveRecurrence(id string, from, to bank.BankRecurrenceStatus) error {
@@ -308,18 +308,18 @@ func (b *Bank) moveRecurrence(id string, from, to bank.BankRecurrenceStatus) err
 	return nil
 }
 
-// Authorize is the customer authorizing in the bank app.
+// Authorize é o cliente autorizando no app do banco.
 func (b *Bank) Authorize(recurrenceID string) error {
 	return b.moveRecurrence(recurrenceID, bank.RecurrencePending, bank.RecurrenceAuthorized)
 }
 
-// Decline is the customer refusing in the bank app.
+// Decline é o cliente recusando no app do banco.
 func (b *Bank) Decline(recurrenceID string) error {
 	return b.moveRecurrence(recurrenceID, bank.RecurrencePending, bank.RecurrenceDeclined)
 }
 
-// Revoke is the customer revoking an authorization in the bank app; its scheduled
-// charges are canceled too.
+// Revoke é o cliente revogando uma autorização no app do banco; as cobranças agendadas
+// dela também são canceladas.
 func (b *Bank) Revoke(recurrenceID string) error {
 	return b.moveRecurrence(recurrenceID, bank.RecurrenceAuthorized, bank.RecurrenceRevoked)
 }

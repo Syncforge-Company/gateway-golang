@@ -8,14 +8,14 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 )
 
-// View is everything an application may read about one customer.
+// View é tudo o que uma aplicação pode ler sobre um cliente.
 type View struct {
 	Subscription entities.Subscription
 	Invoices     []entities.Invoice
-	Autopay      *entities.Recurrence // the live recurrence, or the last one; nil if there never was one
+	Autopay      *entities.Recurrence // a recorrência viva, ou a última; nil se nunca houve uma
 }
 
-// GetSubscription returns the customer's subscription, invoices and Pix Automático.
+// GetSubscription devolve a assinatura, as faturas e o Pix Automático do cliente.
 func (s *Service) GetSubscription(ctx context.Context, a entities.Application, customerRef string) (View, error) {
 	var v View
 	err := s.tx(ctx, func(tx pgx.Tx) error {

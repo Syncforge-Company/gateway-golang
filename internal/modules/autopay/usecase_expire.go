@@ -11,7 +11,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// ExpireAuthorizations declines the QRs nobody authorized in time.
+// ExpireAuthorizations recusa os QRs que ninguém autorizou a tempo.
 func (s *Service) ExpireAuthorizations(ctx context.Context) error {
 	return s.Apps.ForEach(ctx, s.Defaults, func(a entities.Application, _ utils.Policy) error {
 		now := s.now()

@@ -14,19 +14,19 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/modules/payment"
 )
 
-// Worker runs one consumer per queue: the routines, the payment checks, the events to
-// the applications and the e-mails.
+// Worker roda um consumidor por fila: as rotinas, a conferência dos pagamentos, os
+// eventos para as aplicações e os e-mails.
 type Worker struct {
 	App       *App
 	Conn      *amqp.Connection
 	Deliverer *delivery.Deliverer
 	Notifier  *notification.Notifier
 	Alert     func(ctx context.Context, msg rabbitmq.Message, err error)
-	Prefix    string               // queue name prefix (tests); empty in production
-	Retry     []rabbitmq.RetryStep // nil means the default steps
+	Prefix    string               // prefixo dos nomes das filas (testes); vazio em produção
+	Retry     []rabbitmq.RetryStep // nil quer dizer os passos padrão
 }
 
-// verifier routes charge checks to payment and recurrence checks to autopay.
+// verifier manda a conferência de cobrança para o payment e a de recorrência para o autopay.
 type verifier struct{ a *App }
 
 func (v verifier) VerifyCharge(ctx context.Context, id string) error {
@@ -37,8 +37,8 @@ func (v verifier) VerifyRecurrence(ctx context.Context, id string) error {
 	return v.a.Autopay.VerifyRecurrence(ctx, id)
 }
 
-// Run consumes until ctx ends. If one consumer dies, Run returns its error so the
-// process stops and Docker restarts it.
+// Run consome até ctx acabar. Se um consumidor morre, Run devolve o erro dele, o
+// processo para e o Docker o reinicia.
 func (w *Worker) Run(ctx context.Context) error {
 	consumers := map[string]rabbitmq.Handler{
 		"gateway.billing": jobs.BillingHandler(jobs.JobsOf(w.App.Jobs, w.App.Autopay)),

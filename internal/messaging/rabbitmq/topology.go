@@ -1,5 +1,5 @@
-// Package rabbitmq holds the gateway's RabbitMQ pieces: the topology as code, a
-// publisher with confirms and the idempotent consumer.
+// O pacote rabbitmq guarda as peças do RabbitMQ do gateway: a topologia como código,
+// um publicador com confirmação e o consumidor idempotente.
 package rabbitmq
 
 import (
@@ -9,10 +9,10 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
-// Exchange is where every message of the gateway is published (topic).
+// Exchange é onde toda mensagem do gateway é publicada (topic).
 const Exchange = "gateway.events"
 
-// Queues maps each queue to the routing keys bound to it. Each queue has one owner.
+// Queues liga cada fila às routing keys dela. Cada fila tem um dono.
 var Queues = map[string][]string{
 	"gateway.billing":  {"job.*"},
 	"gateway.charges":  {"charge.verify", "recurrence.verify"},
@@ -20,14 +20,14 @@ var Queues = map[string][]string{
 	"gateway.emails":   {"subscription.*", "invoice.*"},
 }
 
-// RetryStep is one waiting queue: Q.retry.<Suffix> keeps a message for TTL and then
-// dead-letters it back to Q.
+// RetryStep é uma fila de espera: Q.retry.<Suffix> segura a mensagem por TTL e depois
+// a devolve para Q (dead letter).
 type RetryStep struct {
 	Suffix string
 	TTL    time.Duration
 }
 
-// DefaultRetrySteps grow the wait between attempts: 1 min, 5 min, 30 min, 2 h.
+// DefaultRetrySteps aumentam a espera entre as tentativas: 1 min, 5 min, 30 min, 2 h.
 var DefaultRetrySteps = []RetryStep{
 	{"1m", time.Minute},
 	{"5m", 5 * time.Minute},
@@ -35,25 +35,25 @@ var DefaultRetrySteps = []RetryStep{
 	{"2h", 2 * time.Hour},
 }
 
-// Topology is the full set of exchange, queues, waiting queues and DLQs.
+// Topology é o conjunto inteiro de exchange, filas, filas de espera e DLQs.
 type Topology struct {
 	Exchange string
 	Queues   map[string][]string
 	Retry    []RetryStep
 }
 
-// DefaultTopology is the production topology.
+// DefaultTopology é a topologia de produção.
 func DefaultTopology() Topology {
 	return Topology{Exchange: Exchange, Queues: Queues, Retry: DefaultRetrySteps}
 }
 
-// RetryQueue names the waiting queue of a step.
+// RetryQueue dá o nome da fila de espera de um passo.
 func RetryQueue(queue, suffix string) string { return queue + ".retry." + suffix }
 
-// DLQ names the dead letter queue of a queue.
+// DLQ dá o nome da fila de mensagens mortas de uma fila.
 func DLQ(queue string) string { return queue + ".dlq" }
 
-// Declare creates everything (idempotent: declaring again with the same arguments is a no-op).
+// Declare cria tudo (idempotente: declarar de novo com os mesmos argumentos não faz nada).
 func (t Topology) Declare(ch *amqp.Channel) error {
 	if err := ch.ExchangeDeclare(t.Exchange, "topic", true, false, false, false, nil); err != nil {
 		return fmt.Errorf("rabbitmq: exchange %s: %w", t.Exchange, err)
@@ -84,9 +84,9 @@ func (t Topology) Declare(ch *amqp.Channel) error {
 	return nil
 }
 
-// PrefixedTopology is the production topology with every exchange and queue name
-// prefixed (tests run a whole gateway on a shared broker without touching the real
-// queues). retry nil means DefaultRetrySteps.
+// PrefixedTopology é a topologia de produção com um prefixo em todo nome de exchange e
+// de fila (os testes rodam um gateway inteiro num broker compartilhado sem tocar nas
+// filas de verdade). retry nil quer dizer DefaultRetrySteps.
 func PrefixedTopology(prefix string, retry []RetryStep) Topology {
 	if retry == nil {
 		retry = DefaultRetrySteps
@@ -98,5 +98,5 @@ func PrefixedTopology(prefix string, retry []RetryStep) Topology {
 	return Topology{Exchange: prefix + Exchange, Queues: queues, Retry: retry}
 }
 
-// DeclareTopology declares the production topology.
+// DeclareTopology declara a topologia de produção.
 func DeclareTopology(ch *amqp.Channel) error { return DefaultTopology().Declare(ch) }

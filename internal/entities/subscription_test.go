@@ -96,7 +96,7 @@ func TestActivateSetsAnchorAndPeriodEnd(t *testing.T) {
 }
 
 func TestActivateFromTrialEndKeepsTrialDays(t *testing.T) {
-	s := mustTrial(t, noonManaus(2027, 3, 6), policy14) // ends 20/03
+	s := mustTrial(t, noonManaus(2027, 3, 6), policy14) // termina em 20/03
 	if err := s.Activate(noonManaus(2027, 3, 18), date(2027, 3, 20), "plus", utils.PeriodMonthly, 6000); err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestActivateUntilOnlyFromTrialing(t *testing.T) {
 func TestRenewKeepsAnchor(t *testing.T) {
 	s := mustTrial(t, noonManaus(2027, 1, 20), policy14)
 	paid := noonManaus(2027, 1, 31)
-	_ = s.Activate(paid, paid, "plus", utils.PeriodMonthly, 6000) // end 28/02, anchor 31
+	_ = s.Activate(paid, paid, "plus", utils.PeriodMonthly, 6000) // fim em 28/02, âncora 31
 	if err := s.Renew(noonManaus(2027, 2, 28)); err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestRequestCancelThenEndPeriod(t *testing.T) {
 		t.Errorf("RequestCancel from trialing err = %v", err)
 	}
 	paid := noonManaus(2027, 3, 2)
-	_ = s.Activate(paid, paid, "plus", utils.PeriodMonthly, 6000) // end 02/04
+	_ = s.Activate(paid, paid, "plus", utils.PeriodMonthly, 6000) // fim em 02/04
 	if err := s.RequestCancel(); err != nil || !s.CancelAtPeriodEnd {
 		t.Fatalf("RequestCancel: %v", err)
 	}
@@ -196,7 +196,7 @@ func TestTransitionsBumpVersion(t *testing.T) {
 	if err := s.ExpireTrial(noonManaus(2027, 6, 1)); !errors.Is(err, utils.ErrInvalidTransition) || s.Version != v {
 		t.Errorf("invalid transition changed version: err=%v %d→%d", err, v, s.Version)
 	}
-	s.SetPayMethod(PayAutomatic) // same value: nothing changes
+	s.SetPayMethod(PayAutomatic) // mesmo valor: nada muda
 	if s.Version != v {
 		t.Errorf("SetPayMethod with same value bumped version")
 	}

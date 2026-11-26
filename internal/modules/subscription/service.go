@@ -1,8 +1,7 @@
-// Package subscription is the customer's subscription in an application: the free
-// trial, subscribing with a one-off invoice, reading, canceling, the special price and
-// bringing a customer who already pays. Its controller answers /v1/customers/{ref}/...
-// and sends the Pix Automático requests to the autopay module. The use cases are in
-// the usecase_*.go files.
+// O pacote subscription é a assinatura do cliente numa aplicação: o teste grátis,
+// assinar com fatura avulsa, ler, cancelar, o preço especial e trazer um cliente que já
+// paga. O controller dele atende /v1/customers/{ref}/... e manda os pedidos do Pix
+// Automático para o módulo autopay. Os casos de uso estão nos arquivos usecase_*.go.
 package subscription
 
 import (
@@ -22,7 +21,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// Service holds the subscription use cases.
+// Service guarda os casos de uso da assinatura.
 type Service struct {
 	Pool     *pgxpool.Pool
 	Repo     Repository
@@ -48,14 +47,13 @@ func customerNotFound(err error) error {
 	return err
 }
 
-// loadForApp locks the customer's subscription in the application of the call.
+// loadForApp trava a assinatura do cliente na aplicação da chamada.
 func (s *Service) loadForApp(ctx context.Context, tx pgx.Tx, a entities.Application, ref string) (entities.Subscription, error) {
 	sub, err := s.Repo.GetForUpdate(ctx, tx, a.ID, ref)
 	return sub, customerNotFound(err)
 }
 
-// loadOrCreate locks the customer's subscription, creating it (already past any
-// trial) when the customer is new.
+// loadOrCreate trava a assinatura do cliente e a cria (já sem teste) quando o cliente é novo.
 func (s *Service) loadOrCreate(ctx context.Context, tx pgx.Tx, a entities.Application, c entities.Customer, plan utils.PlanCode) (entities.Subscription, error) {
 	sub, err := s.Repo.GetForUpdate(ctx, tx, a.ID, c.Ref)
 	if errors.Is(err, database.ErrNotFound) {

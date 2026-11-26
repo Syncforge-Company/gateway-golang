@@ -18,7 +18,7 @@ func TestOpenRejectsInvalidURLWithoutLeakingIt(t *testing.T) {
 }
 
 func TestOpenFailsWhenDatabaseIsDown(t *testing.T) {
-	// Port 1 on localhost: nothing listens there, so the ping fails fast.
+	// Porta 1 do localhost: nada escuta ali, então o ping falha rápido.
 	_, err := Open(context.Background(), "postgres://user:s3cr3t@127.0.0.1:1/gateway?connect_timeout=1")
 	if err == nil {
 		t.Fatal("esperava erro sem banco no ar")
@@ -28,7 +28,7 @@ func TestOpenFailsWhenDatabaseIsDown(t *testing.T) {
 	}
 }
 
-// Integration: needs the Compose Postgres (make up) and GATEWAY_TEST_DATABASE_URL (make itest).
+// Integração: precisa do Postgres do Compose (make up) e de GATEWAY_TEST_DATABASE_URL (make itest).
 func TestOpenAndPing(t *testing.T) {
 	url := os.Getenv("GATEWAY_TEST_DATABASE_URL")
 	if url == "" {

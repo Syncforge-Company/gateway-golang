@@ -10,9 +10,9 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// SetCustomPrice sets a special price that holds on every renewal. On Pix Automático
-// the authorized amount is fixed, so the customer must authorize the new one: the
-// returned authorization carries the QR (nil when the subscription is not automatic).
+// SetCustomPrice define um preço especial que vale em toda renovação. No Pix Automático
+// o valor autorizado é fixo, então o cliente precisa autorizar o novo: a autorização
+// devolvida traz o QR (nil quando a assinatura não é automática).
 func (s *Service) SetCustomPrice(ctx context.Context, a entities.Application, customerRef string, price utils.Cents, period utils.Period) (*autopay.Authorization, error) {
 	var auth *autopay.Authorization
 	err := s.tx(ctx, func(tx pgx.Tx) error {

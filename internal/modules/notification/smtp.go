@@ -13,13 +13,13 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 )
 
-// SMTPSender sends through an SMTP server (STARTTLS when offered).
+// SMTPSender manda por um servidor SMTP (STARTTLS quando o servidor oferece).
 type SMTPSender struct {
 	Host, User, Pass, From string
 	Port                   int
 }
 
-// Send writes one HTML e-mail.
+// Send escreve um e-mail em HTML.
 func (s SMTPSender) Send(_ context.Context, e Email) error {
 	addr := net.JoinHostPort(s.Host, strconv.Itoa(s.Port))
 	var auth smtp.Auth
@@ -39,8 +39,8 @@ func (s SMTPSender) Send(_ context.Context, e Email) error {
 	return nil
 }
 
-// AlertFunc builds the consumers' alert: an e-mail to the SyncForge with the queue,
-// the message id, the routing key and the error, never the body.
+// AlertFunc monta o alerta dos consumidores: um e-mail para a SyncForge com a fila, o id
+// da mensagem, a routing key e o erro, nunca o corpo.
 func AlertFunc(sender Sender, to, queue string, logger *slog.Logger) func(context.Context, rabbitmq.Message, error) {
 	return func(ctx context.Context, msg rabbitmq.Message, err error) {
 		if logger != nil {

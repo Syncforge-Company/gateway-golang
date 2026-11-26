@@ -22,8 +22,8 @@ type twoApps map[string]entities.Application
 func (a twoApps) ByID(_ context.Context, id string) (entities.Application, error) { return a[id], nil }
 func (a twoApps) Secret(context.Context, string) ([]byte, error)                  { return []byte("s"), nil }
 
-// One application answering 503 must not delay another: its event goes to the waiting
-// queue and the main queue keeps flowing.
+// Uma aplicação respondendo 503 não pode atrasar outra: o evento dela vai para a fila
+// de espera e a fila principal continua andando.
 func TestOneAppDownDoesNotBlockOthers(t *testing.T) {
 	pool := testdb.Fresh(t)
 	conn, err := amqp.Dial(testdb.AMQPURL(t))

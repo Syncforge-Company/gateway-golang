@@ -1,5 +1,5 @@
-// Package invoice is the invoices and their charges at the bank: create a one-off
-// charge, cancel the open automatic ones, and the invoice of the next period.
+// O pacote invoice cuida das faturas e das cobranças delas no banco: criar uma cobrança
+// avulsa, cancelar as automáticas em aberto e a fatura do próximo período.
 package invoice
 
 import (
@@ -15,16 +15,16 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/modules/event"
 )
 
-// Service creates and cancels charges. It never opens a transaction: every method
-// runs inside the caller's.
+// Service cria e cancela cobranças. Ele nunca abre transação: todo método roda dentro
+// da transação de quem chama.
 type Service struct {
 	Repo   Repository
 	Bank   bank.Provider
 	Events *event.Publisher
 }
 
-// CreateOneOff saves a one-off invoice, creates its charge at the bank and publishes
-// invoice.created. The bank call runs inside the transaction: if it fails, nothing is saved.
+// CreateOneOff grava uma fatura avulsa, cria a cobrança dela no banco e publica
+// invoice.created. A chamada ao banco roda dentro da transação: se falhar, nada é gravado.
 func (s *Service) CreateOneOff(ctx context.Context, tx pgx.Tx, a entities.Application, sub entities.Subscription, inv *entities.Invoice) (bank.Charge, error) {
 	if err := s.Repo.Insert(ctx, tx, inv); err != nil {
 		return bank.Charge{}, err
@@ -44,10 +44,10 @@ func (s *Service) CreateOneOff(ctx context.Context, tx pgx.Tx, a entities.Applic
 	return ch, s.Events.Publish(ctx, tx, a, "invoice.created", sub, inv)
 }
 
-// CancelOpenAutomatic cancels the subscription's open automatic invoices (and their
-// charges at the bank, while still pending).
+// CancelOpenAutomatic cancela as faturas automáticas em aberto da assinatura (e as
+// cobranças delas no banco, enquanto ainda estão pendentes).
 func (s *Service) CancelOpenAutomatic(ctx context.Context, tx pgx.Tx, subID string) error {
-	for range 10 { // a subscription has at most one or two open invoices
+	for range 10 { // uma assinatura tem no máximo uma ou duas faturas em aberto
 		inv, err := s.Repo.OpenFor(ctx, tx, subID)
 		if errors.Is(err, database.ErrNotFound) {
 			return nil

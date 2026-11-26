@@ -14,8 +14,8 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// Repository is the SQL of the applications table. It works on the pool: an
-// application is never written together with a customer's data.
+// Repository é o SQL da tabela applications. Trabalha direto no pool: uma aplicação
+// nunca é gravada junto com os dados de um cliente.
 type Repository struct {
 	Pool *pgxpool.Pool
 }
@@ -39,7 +39,7 @@ func scan(row pgx.Row) (entities.Application, error) {
 	return a, nil
 }
 
-// Insert creates the application with its sealed secret.
+// Insert cria a aplicação com o segredo cifrado.
 func (r *Repository) Insert(ctx context.Context, n entities.NewApplication, sealed []byte) (entities.Application, error) {
 	policy, err := json.Marshal(n.Overrides)
 	if err != nil {
@@ -58,23 +58,23 @@ func (r *Repository) Insert(ctx context.Context, n entities.NewApplication, seal
 	return a, nil
 }
 
-// List returns every application, never with the secret.
+// List devolve todas as aplicações, nunca com o segredo.
 func (r *Repository) List(ctx context.Context) ([]entities.Application, error) {
 	rows, err := r.Pool.Query(ctx, `SELECT `+columns+` FROM applications ORDER BY slug`)
 	return database.Collect(rows, err, scan)
 }
 
-// BySlug finds an application by slug.
+// BySlug acha uma aplicação pelo slug.
 func (r *Repository) BySlug(ctx context.Context, slug string) (entities.Application, error) {
 	return scan(r.Pool.QueryRow(ctx, `SELECT `+columns+` FROM applications WHERE slug = $1`, slug))
 }
 
-// ByID finds an application by id.
+// ByID acha uma aplicação pelo id.
 func (r *Repository) ByID(ctx context.Context, id string) (entities.Application, error) {
 	return scan(r.Pool.QueryRow(ctx, `SELECT `+columns+` FROM applications WHERE id = $1`, id))
 }
 
-// SealedSecret reads the sealed HMAC secret.
+// SealedSecret lê o segredo HMAC cifrado.
 func (r *Repository) SealedSecret(ctx context.Context, appID string) ([]byte, error) {
 	var sealed []byte
 	err := r.Pool.QueryRow(ctx, `SELECT secret_sealed FROM applications WHERE id = $1`, appID).Scan(&sealed)
@@ -84,7 +84,7 @@ func (r *Repository) SealedSecret(ctx context.Context, appID string) ([]byte, er
 	return sealed, err
 }
 
-// SetSecret replaces the sealed secret.
+// SetSecret troca o segredo cifrado.
 func (r *Repository) SetSecret(ctx context.Context, slug string, sealed []byte) error {
 	tag, err := r.Pool.Exec(ctx, `UPDATE applications SET secret_sealed = $2, updated_at = now() WHERE slug = $1`, slug, sealed)
 	if err != nil {
@@ -96,7 +96,7 @@ func (r *Repository) SetSecret(ctx context.Context, slug string, sealed []byte) 
 	return nil
 }
 
-// Update saves the editable fields.
+// Update salva os campos editáveis.
 func (r *Repository) Update(ctx context.Context, n entities.NewApplication) (entities.Application, error) {
 	policy, err := json.Marshal(n.Overrides)
 	if err != nil {
@@ -109,7 +109,7 @@ func (r *Repository) Update(ctx context.Context, n entities.NewApplication) (ent
 		n.Slug, n.Name, n.EventsURL, n.SenderName, n.ReplyTo, n.PanelURL, n.InvoiceDescription, policy))
 }
 
-// SetActive activates or deactivates an application.
+// SetActive ativa ou desativa uma aplicação.
 func (r *Repository) SetActive(ctx context.Context, slug string, active bool) error {
 	tag, err := r.Pool.Exec(ctx, `UPDATE applications SET active = $2, updated_at = now() WHERE slug = $1`, slug, active)
 	if err != nil {

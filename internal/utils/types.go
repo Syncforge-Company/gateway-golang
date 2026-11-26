@@ -1,6 +1,7 @@
-// Package utils holds what two or more modules use: the shared types (money, plan,
-// period, policy), the date functions, the constants of the Pix Automático rules and
-// the business errors. It imports nothing from the gateway, so every package can use it.
+// O pacote utils guarda o que dois ou mais módulos usam: os tipos compartilhados
+// (dinheiro, plano, período, política), as funções de data, as constantes das regras do
+// Pix Automático e os erros de negócio. Ele não importa nada do gateway, então qualquer
+// pacote pode usá-lo.
 package utils
 
 import (
@@ -9,10 +10,10 @@ import (
 	"strings"
 )
 
-// Cents is an amount of money in centavos. Money is never a float.
+// Cents é um valor em centavos. Dinheiro nunca é float.
 type Cents int64
 
-// String formats as Brazilian reais: 123456 → "R$ 1.234,56".
+// String formata em reais: 123456 → "R$ 1.234,56".
 func (c Cents) String() string {
 	sign := ""
 	v := int64(c)
@@ -31,14 +32,14 @@ func (c Cents) String() string {
 	return fmt.Sprintf("%sR$ %s,%02d", sign, b.String(), v%100)
 }
 
-// PlanCode is a plan defined by the application ("pro", "plus"). The gateway only
-// checks its format: the list of plans belongs to each application.
+// PlanCode é um plano definido pela aplicação ("pro", "plus"). O gateway só confere o
+// formato: a lista de planos é de cada aplicação.
 type PlanCode string
 
 var planCodeRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
 
-// ParsePlanCode accepts up to 40 characters of a-z, 0-9, "-" and "_", starting with
-// a letter or digit.
+// ParsePlanCode aceita até 40 caracteres entre a-z, 0-9, "-" e "_", começando por uma
+// letra ou um dígito.
 func ParsePlanCode(s string) (PlanCode, error) {
 	if !planCodeRe.MatchString(s) {
 		return "", fmt.Errorf("código de plano inválido: %q", s)
@@ -46,7 +47,7 @@ func ParsePlanCode(s string) (PlanCode, error) {
 	return PlanCode(s), nil
 }
 
-// Period is how often a subscription renews.
+// Period é de quanto em quanto tempo a assinatura renova.
 type Period string
 
 const (
@@ -54,7 +55,7 @@ const (
 	PeriodYearly  Period = "yearly"
 )
 
-// ParsePeriod accepts "monthly" or "yearly".
+// ParsePeriod aceita "monthly" ou "yearly".
 func ParsePeriod(s string) (Period, error) {
 	switch Period(s) {
 	case PeriodMonthly, PeriodYearly:
@@ -63,9 +64,8 @@ func ParsePeriod(s string) (Period, error) {
 	return "", fmt.Errorf("período inválido: %q (use monthly ou yearly)", s)
 }
 
-// Policy is the billing policy of one application: the gateway's defaults with the
-// application's overrides already applied. The domain never knows which application
-// it came from.
+// Policy é a política de cobrança de uma aplicação: o padrão do gateway com as
+// alterações da aplicação já aplicadas. As entidades nunca sabem de que aplicação ela veio.
 type Policy struct {
 	TrialDays         int
 	InvoiceLeadDays   int

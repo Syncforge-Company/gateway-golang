@@ -1,5 +1,5 @@
-// Package e2e runs the whole gateway in one process: Postgres, RabbitMQ, the relay,
-// the worker's consumers, the simulated bank and two applications receiving events.
+// O pacote e2e roda o gateway inteiro num processo só: Postgres, RabbitMQ, o relay,
+// os consumidores do worker, o banco simulado e duas aplicações recebendo eventos.
 package e2e
 
 import (
@@ -39,7 +39,7 @@ import (
 
 var ctx = context.Background()
 
-// receiver is an application's events endpoint that only accepts its own signature.
+// receiver é o endereço de eventos de uma aplicação, que só aceita a própria assinatura.
 type receiver struct {
 	mu     sync.Mutex
 	secret []byte
@@ -135,7 +135,7 @@ func start(t *testing.T, now time.Time) *gateway {
 
 	g := &gateway{t: t, pool: pool, clk: clock.NewManual(now), mail: &notification.MemorySender{}}
 	g.ra, g.rb = newReceiver(t), newReceiver(t)
-	// The simulated bank's notices reach the queue the way a real webhook would.
+	// Os avisos do banco simulado chegam à fila do mesmo jeito que um webhook de verdade.
 	g.sim = simulated.New(g.clk, func(n simulated.Notice) {
 		key, field := "charge.verify", "charge_id"
 		if n.Kind == "recurrence" {
@@ -157,7 +157,7 @@ func start(t *testing.T, now time.Time) *gateway {
 			t.Fatal(err)
 		}
 		r.secret = []byte(secret)
-		// The test receiver speaks plain http: point the registered https address at it.
+		// O receptor do teste fala http simples: aponta o endereço https cadastrado para ele.
 		if _, err := pool.Exec(ctx, `UPDATE applications SET events_url = $2 WHERE id = $1`, a.ID, r.srv.URL); err != nil {
 			t.Fatal(err)
 		}
@@ -229,7 +229,7 @@ func TestTwoAppsNeverCrossEvents(t *testing.T) {
 		return g.ra.has("subscription.trial_started", "invoice.created", "invoice.paid", "subscription.activated")
 	})
 	g.waitFor("B's trial", func() bool { return g.rb.has("subscription.trial_started") })
-	time.Sleep(300 * time.Millisecond) // anything misrouted would arrive by now
+	time.Sleep(300 * time.Millisecond) // qualquer coisa entregue no lugar errado já teria chegado
 
 	if got := g.rb.types(); len(got) != 1 {
 		t.Fatalf("B received %v", got)

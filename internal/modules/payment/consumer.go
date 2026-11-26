@@ -12,15 +12,16 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// Verifier checks charges and recurrences at the bank (payment.Service for charges, autopay.Service for recurrences).
+// Verifier confere cobranças e recorrências no banco (payment.Service para cobranças,
+// autopay.Service para recorrências).
 type Verifier interface {
 	VerifyCharge(ctx context.Context, chargeID string) error
 	VerifyRecurrence(ctx context.Context, bankRecurrenceID string) error
 }
 
-// ChargeHandler is the consumer of the gateway.charges queue: it routes charge.verify
-// and recurrence.verify. A notice about something
-// the gateway never created will never work: permanent.
+// ChargeHandler é o consumidor da fila gateway.charges: encaminha charge.verify e
+// recurrence.verify. Um aviso sobre algo que o gateway nunca criou nunca vai funcionar:
+// permanente.
 func ChargeHandler(v Verifier) rabbitmq.Handler {
 	return func(ctx context.Context, _ pgx.Tx, msg rabbitmq.Message) error {
 		var body struct {

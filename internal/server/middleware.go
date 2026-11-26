@@ -14,22 +14,22 @@ import (
 )
 
 const (
-	// MaxBody is the largest body the API reads (1 MB).
+	// MaxBody é o maior corpo que a API lê (1 MB).
 	MaxBody         = 1 << 20
 	signatureWindow = 5 * time.Minute
 )
 
 type ctxKey struct{}
 
-// ApplicationFrom returns the application authenticated for this request.
+// ApplicationFrom devolve a aplicação autenticada nesta requisição.
 func ApplicationFrom(ctx context.Context) entities.Application {
 	a, _ := ctx.Value(ctxKey{}).(entities.Application)
 	return a
 }
 
-// Authenticate finds the application by X-App, checks X-Signature with its secret and
-// keeps the application in the context. Unknown, inactive or badly signed: the same
-// 401, so the answer does not tell which.
+// Authenticate acha a aplicação pelo X-App, confere o X-Signature com o segredo dela e
+// guarda a aplicação no contexto. Desconhecida, desativada ou mal assinada: o mesmo
+// 401, para a resposta não dizer qual.
 func (s *Server) Authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		unauthorized := func() { WriteError(w, http.StatusUnauthorized, "unauthorized", "Não autorizado.") }
@@ -71,7 +71,7 @@ func (s *Server) Authenticate(next http.Handler) http.Handler {
 	})
 }
 
-// Authed registers a route behind Authenticate.
+// Authed registra uma rota atrás do Authenticate.
 func (s *Server) Authed(mux *http.ServeMux, pattern string, h http.HandlerFunc) {
 	mux.Handle(pattern, s.Authenticate(h))
 }

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// setRequired sets the three required variables with valid fake values.
+// setRequired define as três variáveis obrigatórias com valores falsos válidos.
 func setRequired(t *testing.T) {
 	t.Helper()
 	t.Setenv("GATEWAY_DATABASE_URL", "postgres://u:p@localhost:5432/db")

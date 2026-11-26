@@ -9,11 +9,11 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/server"
 )
 
-// RegisterDevRoutes adds the /dev/bank routes, which play the customer and the bank
-// with the simulated bank. The simulated bank's notices reach the same queue a real
-// webhook would.
+// RegisterDevRoutes adiciona as rotas /dev/bank, que fazem o papel do cliente e do
+// banco com o banco simulado. Os avisos do banco simulado chegam à mesma fila a que
+// um webhook de verdade chegaria.
 func RegisterDevRoutes(mux *http.ServeMux, sim *Bank, clk clock.Clock) {
-	// The simulated bank itself, for the worker and the scheduler (other processes).
+	// O próprio banco simulado, para o worker e o scheduler (outros processos).
 	mux.Handle("/dev/bank/api/", http.StripPrefix("/dev/bank/api", Handler(sim)))
 	mux.HandleFunc("POST /dev/bank/charges/{id}/{action}", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")

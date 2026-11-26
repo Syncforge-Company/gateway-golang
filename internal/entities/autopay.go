@@ -6,22 +6,23 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// AutopayStart says how a Pix Automático authorization begins: whether the QR also
-// pays the first period now, when that period starts, and when the first automatic
-// debit falls.
+// AutopayStart diz como começa uma autorização do Pix Automático: se o QR também paga
+// o primeiro período agora, quando esse período começa e quando cai o primeiro débito
+// automático.
 type AutopayStart struct {
 	PayNow       bool
 	PeriodStart  time.Time
 	FirstAutoDue time.Time
 }
 
-// PlanAutopay decides how an authorization starts for this subscription now.
-//   - In a trial with 3 or more days left, the QR only authorizes and the first debit
-//     is on the trial's last day.
-//   - With fewer days, there is no time to send the first charge with the minimum
-//     lead: the QR pays the first period now, which still starts at the trial's end.
-//   - Active (changing method or amount): only authorizes, from the next due date.
-//   - Otherwise (no trial, trial over, past due, canceled): pays now, period from today.
+// PlanAutopay decide como uma autorização começa para esta assinatura agora.
+//   - No teste com 3 dias ou mais pela frente, o QR só autoriza e o primeiro débito cai
+//     no último dia do teste.
+//   - Com menos dias, não dá tempo de mandar a primeira cobrança com a antecedência
+//     mínima: o QR paga o primeiro período agora, que continua começando no fim do teste.
+//   - Ativa (trocando a forma ou o valor): só autoriza, a partir do próximo vencimento.
+//   - Nos outros casos (sem teste, teste encerrado, em atraso, cancelada): paga agora,
+//     com o período a partir de hoje.
 func PlanAutopay(sub Subscription, period utils.Period, now time.Time) AutopayStart {
 	today := utils.LocalDate(now)
 	switch sub.Status {

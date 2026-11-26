@@ -39,8 +39,8 @@ type env struct {
 
 func intp(n int) *int { return &n }
 
-// newEnv has two applications: A with the default 14-day trial and B without trial;
-// B's invoice lead can be overridden.
+// newEnv tem duas aplicações: A com o teste padrão de 14 dias e B sem teste; a
+// antecedência da fatura de B pode ser trocada.
 func newEnv(t *testing.T, bLead int) *env {
 	t.Helper()
 	pool := testdb.Fresh(t)
@@ -348,7 +348,7 @@ func TestOverdueThenCancelAfterGrace(t *testing.T) {
 	if v.Subscription.Status != entities.StatusCanceled || e.count("subscription.canceled") != 1 {
 		t.Fatalf("after 14/04: %s %v", v.Subscription.Status, e.keys())
 	}
-	// The open invoice stays payable: "pagou atrasado" reactivates (spec).
+	// A fatura em aberto continua pagável: "pagou atrasado" reativa (especificação).
 	ch, _ := e.bank.GetCharge(ctx, v.Invoices[0].BankChargeID)
 	if ch.Status != bank.ChargePending || v.Invoices[0].Status != entities.InvoiceOpen {
 		t.Fatalf("invoice %s, charge %s", v.Invoices[0].Status, ch.Status)
@@ -361,7 +361,7 @@ func TestRemindersOncePerDay(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.migrate(e.b, "1", date(3, 15))
-	e.clk.Set(at(3, 12)) // trial ends 15/03: 3 days; B's invoice due 15/03: 3 days
+	e.clk.Set(at(3, 12)) // o teste termina em 15/03: 3 dias; a fatura de B vence em 15/03: 3 dias
 	e.run("generate", e.gw.Jobs.GenerateDueInvoices)
 	e.run("reminders", e.gw.Jobs.SendReminders)
 	e.run("reminders again", e.gw.Jobs.SendReminders)

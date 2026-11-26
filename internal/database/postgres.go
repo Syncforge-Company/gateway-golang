@@ -1,9 +1,9 @@
-// Package database is the connection to PostgreSQL: the pool, the transactions and the migrations.
+// O pacote database é a conexão com o PostgreSQL: o pool, as transações e as migrations.
 //
-// Adapted from go-blueprint's database service, with three changes: pgxpool instead of
-// database/sql (the gateway needs pgx transactions, FOR UPDATE and SKIP LOCKED), one URL
-// instead of six variables, and no singleton, log.Fatal or Service interface: the caller
-// gets a *pgxpool.Pool, owns it and closes it.
+// Adaptado do serviço de banco do go-blueprint, com três mudanças: pgxpool no lugar do
+// database/sql (o gateway precisa das transações do pgx, de FOR UPDATE e SKIP LOCKED),
+// uma URL no lugar de seis variáveis, e nada de singleton, log.Fatal ou interface
+// Service: quem chama recebe um *pgxpool.Pool, é dono dele e o fecha.
 package database
 
 import (
@@ -21,12 +21,12 @@ const (
 	pingTimeout     = time.Second
 )
 
-// Open creates the pool and pings the database, so a wrong URL or a database that is down
-// fails at startup instead of on the first request.
+// Open cria o pool e faz um ping no banco: uma URL errada ou um banco fora do ar falha
+// na partida, e não na primeira requisição.
 func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
-		// pgx's message can repeat the URL, password included: never wrap it.
+		// A mensagem do pgx pode repetir a URL, com a senha: nunca embrulhe esse erro.
 		return nil, fmt.Errorf("postgres: URL de conexão inválida")
 	}
 	cfg.MaxConns = maxConns
@@ -46,7 +46,7 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
-// Ping checks the database with a short timeout. Used by the health check.
+// Ping confere o banco com um tempo curto. Usado pelo healthcheck.
 func Ping(ctx context.Context, pool *pgxpool.Pool) error {
 	ctx, cancel := context.WithTimeout(ctx, pingTimeout)
 	defer cancel()

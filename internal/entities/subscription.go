@@ -7,7 +7,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// Status is where a subscription is in its life cycle.
+// Status é onde a assinatura está no seu ciclo de vida.
 type Status string
 
 const (
@@ -18,15 +18,15 @@ const (
 	StatusCanceled     Status = "canceled"
 )
 
-// PayMethod is how a subscription pays each period.
+// PayMethod é como a assinatura paga cada período.
 type PayMethod string
 
 const (
 	PayAutomatic PayMethod = "automatic" // Pix Automático
-	PayInvoice   PayMethod = "invoice"   // one-off invoice: Pix with due date or boleto
+	PayInvoice   PayMethod = "invoice"   // fatura avulsa: Pix com vencimento ou boleto
 )
 
-// ParsePayMethod accepts "automatic" or "invoice".
+// ParsePayMethod aceita "automatic" ou "invoice".
 func ParsePayMethod(s string) (PayMethod, error) {
 	switch PayMethod(s) {
 	case PayAutomatic, PayInvoice:
@@ -35,8 +35,8 @@ func ParsePayMethod(s string) (PayMethod, error) {
 	return "", fmt.Errorf("forma de pagamento inválida: %q (use automatic ou invoice)", s)
 }
 
-// Customer is who pays a subscription in an application. Ref is the id the
-// application uses for it.
+// Customer é quem paga uma assinatura numa aplicação. Ref é o id que a aplicação usa
+// para ele.
 type Customer struct {
 	Ref      string
 	Name     string
@@ -44,9 +44,9 @@ type Customer struct {
 	Email    string
 }
 
-// Subscription is one customer's subscription in one application. Every method that
-// changes something bumps Version, which serves optimistic locking and lets the
-// application discard an event older than the last one it stored.
+// Subscription é a assinatura de um cliente numa aplicação. Todo método que muda algo
+// sobe a Version, que serve à trava otimista e deixa a aplicação descartar um evento
+// mais velho do que o último que ela guardou.
 type Subscription struct {
 	ID                string
 	ApplicationID     string
@@ -65,7 +65,7 @@ type Subscription struct {
 	Version           int64
 }
 
-// NewTrial starts a free trial with the application's number of days.
+// NewTrial começa um teste grátis com o número de dias da aplicação.
 func NewTrial(appID string, c Customer, plan utils.PlanCode, now time.Time, pol utils.Policy) (Subscription, error) {
 	if pol.TrialDays == 0 {
 		return Subscription{}, utils.ErrNoTrial
@@ -82,8 +82,8 @@ func NewTrial(appID string, c Customer, plan utils.PlanCode, now time.Time, pol 
 	}, nil
 }
 
-// NewWithoutTrial creates a subscription that starts straight at the payment: a
-// "0-day trial", already over.
+// NewWithoutTrial cria uma assinatura que começa direto no pagamento: um "teste de 0
+// dias", já encerrado.
 func NewWithoutTrial(appID string, c Customer, plan utils.PlanCode, now time.Time) Subscription {
 	return Subscription{
 		ApplicationID: appID,
@@ -99,7 +99,7 @@ func NewWithoutTrial(appID string, c Customer, plan utils.PlanCode, now time.Tim
 
 func (s *Subscription) bump() { s.Version++ }
 
-// ExpireTrial ends a trial whose last day has passed.
+// ExpireTrial encerra um teste cujo último dia já passou.
 func (s *Subscription) ExpireTrial(now time.Time) error {
 	if s.Status != StatusTrialing || now.Before(s.TrialEndsAt) {
 		return utils.ErrInvalidTransition
@@ -109,9 +109,9 @@ func (s *Subscription) ExpireTrial(now time.Time) error {
 	return nil
 }
 
-// Activate starts a paid cycle. The period begins at periodStart (the payment day,
-// or the end of the trial when the first Pix Automático payment came early), and the
-// anchor day restarts from it: reassinar starts a new cycle.
+// Activate começa um ciclo pago. O período começa em periodStart (o dia do pagamento,
+// ou o fim do teste quando o primeiro pagamento do Pix Automático veio antes), e o dia
+// âncora recomeça dele: reassinar começa um ciclo novo.
 func (s *Subscription) Activate(paidAt, periodStart time.Time, plan utils.PlanCode, period utils.Period, price utils.Cents) error {
 	switch s.Status {
 	case StatusTrialing, StatusTrialExpired, StatusPastDue, StatusCanceled:
@@ -129,8 +129,8 @@ func (s *Subscription) Activate(paidAt, periodStart time.Time, plan utils.PlanCo
 	return nil
 }
 
-// ActivateUntil activates a trialing subscription without payment, because the
-// customer authorized Pix Automático: the first charge is on firstDue.
+// ActivateUntil ativa uma assinatura em teste sem pagamento, porque o cliente
+// autorizou o Pix Automático: a primeira cobrança é em firstDue.
 func (s *Subscription) ActivateUntil(firstDue time.Time, plan utils.PlanCode, period utils.Period, price utils.Cents) error {
 	if s.Status != StatusTrialing {
 		return utils.ErrInvalidTransition
@@ -145,7 +145,7 @@ func (s *Subscription) ActivateUntil(firstDue time.Time, plan utils.PlanCode, pe
 	return nil
 }
 
-// Renew moves the period forward one cycle from the previous end.
+// Renew avança o período um ciclo a partir do fim anterior.
 func (s *Subscription) Renew(paidAt time.Time) error {
 	if s.Status != StatusActive && s.Status != StatusPastDue {
 		return utils.ErrInvalidTransition
@@ -156,7 +156,7 @@ func (s *Subscription) Renew(paidAt time.Time) error {
 	return nil
 }
 
-// MarkPastDue flags an active subscription whose invoice was not paid on time.
+// MarkPastDue marca como em atraso uma assinatura ativa cuja fatura não foi paga a tempo.
 func (s *Subscription) MarkPastDue(now time.Time) error {
 	if s.Status != StatusActive {
 		return utils.ErrInvalidTransition
@@ -166,7 +166,7 @@ func (s *Subscription) MarkPastDue(now time.Time) error {
 	return nil
 }
 
-// CancelForNonPayment ends a past-due subscription.
+// CancelForNonPayment encerra uma assinatura em atraso.
 func (s *Subscription) CancelForNonPayment(now time.Time) error {
 	if s.Status != StatusPastDue {
 		return utils.ErrInvalidTransition
@@ -177,7 +177,7 @@ func (s *Subscription) CancelForNonPayment(now time.Time) error {
 	return nil
 }
 
-// RequestCancel ends the subscription at the end of the paid period.
+// RequestCancel encerra a assinatura no fim do período pago.
 func (s *Subscription) RequestCancel() error {
 	if s.Status != StatusActive {
 		return utils.ErrInvalidTransition
@@ -190,7 +190,7 @@ func (s *Subscription) RequestCancel() error {
 	return nil
 }
 
-// EndPeriod cancels a subscription that asked to cancel once its period is over.
+// EndPeriod cancela uma assinatura que pediu o cancelamento, quando o período acaba.
 func (s *Subscription) EndPeriod(now time.Time) error {
 	if !s.CancelAtPeriodEnd || s.Status == StatusCanceled || now.Before(s.CurrentPeriodEnd) {
 		return utils.ErrInvalidTransition
@@ -201,7 +201,7 @@ func (s *Subscription) EndPeriod(now time.Time) error {
 	return nil
 }
 
-// SetCustomPrice marks a special price that holds on every renewal.
+// SetCustomPrice marca um preço especial que vale em toda renovação.
 func (s *Subscription) SetCustomPrice(price utils.Cents, period utils.Period) {
 	if s.CustomPrice && s.PriceCents == price && s.Period == period {
 		return
@@ -210,7 +210,7 @@ func (s *Subscription) SetCustomPrice(price utils.Cents, period utils.Period) {
 	s.bump()
 }
 
-// SetPayMethod changes how the next periods are paid.
+// SetPayMethod muda como os próximos períodos são pagos.
 func (s *Subscription) SetPayMethod(m PayMethod) {
 	if s.PayMethod == m {
 		return

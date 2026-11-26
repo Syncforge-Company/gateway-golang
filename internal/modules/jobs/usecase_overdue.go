@@ -10,8 +10,8 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// MarkOverdue flags active subscriptions whose one-off invoice passed its due date
-// (Pix Automático failures are handled by the retries).
+// MarkOverdue marca como em atraso as assinaturas ativas cuja fatura avulsa passou do
+// vencimento (as falhas do Pix Automático são tratadas pelas novas tentativas).
 func (s *Service) MarkOverdue(ctx context.Context) error {
 	return s.Apps.ForEach(ctx, s.Defaults, func(a entities.Application, _ utils.Policy) error {
 		now := s.now()
@@ -33,7 +33,7 @@ func (s *Service) MarkOverdue(ctx context.Context) error {
 				}
 				old := sub.Version
 				if sub.MarkPastDue(now) != nil {
-					return nil // not active: nothing to flag
+					return nil // não está ativa: nada a marcar
 				}
 				if err := s.Subscriptions.Save(ctx, tx, sub, old); err != nil {
 					return err
@@ -45,8 +45,9 @@ func (s *Service) MarkOverdue(ctx context.Context) error {
 	})
 }
 
-// CancelOverdue cancels past-due subscriptions after the grace days. The open invoice
-// stays payable: paying it late reactivates the subscription (spec: "pagou atrasado").
+// CancelOverdue cancela as assinaturas em atraso depois dos dias de tolerância. A fatura
+// em aberto continua pagável: pagá-la atrasado reativa a assinatura (especificação:
+// "pagou atrasado").
 func (s *Service) CancelOverdue(ctx context.Context) error {
 	return s.Apps.ForEach(ctx, s.Defaults, func(a entities.Application, pol utils.Policy) error {
 		now := s.now()

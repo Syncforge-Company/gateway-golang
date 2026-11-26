@@ -1,5 +1,5 @@
-// Package delivery delivers the gateway's events to each application's address,
-// signed with that application's secret.
+// O pacote delivery entrega os eventos do gateway no endereço de cada aplicação,
+// assinados com o segredo dela.
 package delivery
 
 import (
@@ -18,23 +18,23 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// Apps is what delivery needs from the registry.
+// Apps é o que a entrega precisa do cadastro.
 type Apps interface {
 	ByID(ctx context.Context, id string) (entities.Application, error)
 	Secret(ctx context.Context, appID string) ([]byte, error)
 }
 
-// Deliverer posts one event to its application.
+// Deliverer manda um evento para a aplicação dele.
 type Deliverer struct {
 	Apps   Apps
-	HTTP   *http.Client // 10 s timeout
+	HTTP   *http.Client // tempo limite de 10 s
 	Clock  clock.Clock
 	Logger *slog.Logger
 }
 
-// Deliver sends the event. 2xx is done; 4xx (except 408 and 429) will never work, so
-// it is permanent; anything else is retried through the waiting queues, which keeps a
-// slow application from holding the others.
+// Deliver manda o evento. 2xx é sucesso; 4xx (menos 408 e 429) nunca vai funcionar,
+// então é permanente; o resto é tentado de novo pelas filas de espera, o que impede uma
+// aplicação lenta de segurar as outras.
 func (d *Deliverer) Deliver(ctx context.Context, msg rabbitmq.Message) error {
 	var ev struct {
 		EventID       string `json:"event_id"`

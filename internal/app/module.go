@@ -1,7 +1,7 @@
-// Package app is the root module, like the AppModule of a NestJS project: it builds
-// every module with its dependencies (New), puts their routes together (Handler) and
-// runs the queue consumers (Worker). It is the only place that knows every module; the
-// programs in cmd/ only read the configuration and call it.
+// O pacote app é o módulo raiz, como o AppModule de um projeto NestJS: monta cada
+// módulo com as suas dependências (New), junta as rotas deles (Handler) e roda os
+// consumidores das filas (Worker). É o único lugar que conhece todos os módulos; os
+// programas em cmd/ só leem a configuração e o chamam.
 package app
 
 import (
@@ -21,19 +21,19 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// Deps is what the gateway needs from outside: the database, the bank, the clock,
-// the default policy and the master key of the application secrets.
+// Deps é o que o gateway precisa de fora: o banco de dados, o banco de pagamento, o
+// relógio, a política padrão e a chave mestra dos segredos das aplicações.
 type Deps struct {
 	Pool      *pgxpool.Pool
 	Bank      bank.Provider
 	Clock     clock.Clock
 	Defaults  utils.Policy
 	MasterKey [32]byte
-	Env       string // "dev" accepts http:// event addresses on local hosts
+	Env       string // "dev" aceita endereços de eventos http:// em hosts locais
 	Logger    *slog.Logger
 }
 
-// App holds every module's service, already wired.
+// App guarda o service de cada módulo, já montado.
 type App struct {
 	Deps
 	Applications  *application.Service
@@ -45,10 +45,10 @@ type App struct {
 	Jobs          *jobs.Service
 }
 
-// New builds the modules from the bottom up. The order is the import order: a module
-// only receives the ones below it. Where a lower module needs something of a higher
-// one (the publisher reads the recurrences; Pix Automático saves the subscription),
-// it declares an interface and receives the repository here.
+// New monta os módulos de baixo para cima. A ordem é a dos imports: um módulo só
+// recebe os que estão abaixo dele. Quando um módulo de baixo precisa de algo de um de
+// cima (o publicador lê as recorrências; o Pix Automático salva a assinatura), ele
+// declara uma interface e recebe o repositório aqui.
 func New(d Deps) *App {
 	apps := application.New(d.Pool, d.MasterKey, d.Env)
 	subs := subscription.Repository{}

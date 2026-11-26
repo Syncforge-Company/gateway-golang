@@ -1,5 +1,5 @@
-// Package clock makes "now" a dependency: production uses the real clock, tests use a
-// fixed or a manual one and can jump days in milliseconds.
+// O pacote clock transforma o "agora" numa dependência: a produção usa o relógio de
+// verdade; os testes usam um fixo ou um manual, e pulam dias em milissegundos.
 package clock
 
 import (
@@ -7,47 +7,47 @@ import (
 	"time"
 )
 
-// Clock tells the time.
+// Clock informa a hora.
 type Clock interface {
 	Now() time.Time
 }
 
-// Real is the system clock.
+// Real é o relógio do sistema.
 type Real struct{}
 
-// Now returns time.Now().
+// Now devolve time.Now().
 func (Real) Now() time.Time { return time.Now() }
 
-// Fixed always returns T.
+// Fixed devolve sempre T.
 type Fixed struct{ T time.Time }
 
-// Now returns T.
+// Now devolve T.
 func (f Fixed) Now() time.Time { return f.T }
 
-// Manual is a clock the test moves. Safe for concurrent use.
+// Manual é um relógio que o teste move. Pode ser usado por várias goroutines ao mesmo tempo.
 type Manual struct {
 	mu sync.Mutex
 	t  time.Time
 }
 
-// NewManual starts at t.
+// NewManual começa em t.
 func NewManual(t time.Time) *Manual { return &Manual{t: t} }
 
-// Now returns the current manual time.
+// Now devolve a hora manual atual.
 func (m *Manual) Now() time.Time {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.t
 }
 
-// Set jumps to t.
+// Set pula para t.
 func (m *Manual) Set(t time.Time) {
 	m.mu.Lock()
 	m.t = t
 	m.mu.Unlock()
 }
 
-// Advance moves forward by d.
+// Advance anda d para frente.
 func (m *Manual) Advance(d time.Duration) {
 	m.mu.Lock()
 	m.t = m.t.Add(d)

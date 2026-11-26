@@ -1,6 +1,6 @@
-// Command api is the gateway's HTTP entry point: the applications' API, the bank's
-// webhook and, with the simulated bank, the development routes. main only wires the
-// pieces: configuration, logger, connections, dependencies.
+// O comando api é a porta de entrada HTTP do gateway: a API das aplicações, o webhook
+// do banco e, com o banco simulado, as rotas de desenvolvimento. O main só liga as
+// peças: configuração, logger, conexões e dependências.
 package main
 
 import (
@@ -27,13 +27,13 @@ import (
 )
 
 func main() {
-	// "api healthcheck": the image has no shell nor curl, so the binary checks itself.
+	// "api healthcheck": a imagem não tem shell nem curl, então o próprio binário se confere.
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		os.Exit(healthcheck())
 	}
 	logger := logging.New(os.Getenv("GATEWAY_LOG_LEVEL"))
 
-	// Ctrl+C or a SIGTERM (Docker stopping the container) cancels the context: stop gracefully.
+	// Ctrl+C ou um SIGTERM (o Docker parando o container) cancela o contexto: encerra com calma.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -63,7 +63,7 @@ func main() {
 		logger.Error("banco", "err", err)
 		os.Exit(1)
 	}
-	// The simulated bank's notices go to the same queue a real webhook would reach.
+	// Os avisos do banco simulado vão para a mesma fila a que um webhook de verdade chegaria.
 	sim := simulated.New(clock.Real{}, func(n simulated.Notice) {
 		key, field := "charge.verify", "charge_id"
 		if n.Kind == "recurrence" {
@@ -107,7 +107,7 @@ func main() {
 	logger.Info("api encerrada")
 }
 
-// healthcheck asks this container's own api for /healthz: 0 when healthy, 1 otherwise.
+// healthcheck pede o /healthz à api deste mesmo container: 0 se está saudável, 1 se não.
 func healthcheck() int {
 	addr := os.Getenv("GATEWAY_HTTP_ADDR")
 	if addr == "" {

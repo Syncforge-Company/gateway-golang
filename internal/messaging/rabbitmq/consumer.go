@@ -13,18 +13,18 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/inbox"
 )
 
-// ErrPermanent marks an error that no retry will fix (wrap it: fmt.Errorf("...: %w",
-// ErrPermanent)). The message goes straight to the DLQ.
+// ErrPermanent marca um erro que nenhuma nova tentativa resolve (embrulhe-o:
+// fmt.Errorf("...: %w", ErrPermanent)). A mensagem vai direto para a DLQ.
 var ErrPermanent = errors.New("erro permanente")
 
-// Headers the consumer uses to carry a message across the waiting queues.
+// Cabeçalhos que o consumidor usa para levar uma mensagem pelas filas de espera.
 const (
-	headerAttempt    = "x-attempt"     // 1 on the first delivery
-	headerRoutingKey = "x-routing-key" // the original key (a waiting queue sends it back with the queue's name)
-	headerError      = "x-error"       // why it ended in the DLQ
+	headerAttempt    = "x-attempt"     // 1 na primeira entrega
+	headerRoutingKey = "x-routing-key" // a routing key original (a fila de espera devolve com o nome da fila)
+	headerError      = "x-error"       // por que terminou na DLQ
 )
 
-// Message is one delivery as the handler sees it.
+// Message é uma entrega como o handler a vê.
 type Message struct {
 	ID         string
 	RoutingKey string
@@ -32,25 +32,25 @@ type Message struct {
 	Attempt    int
 }
 
-// Handler processes one message inside a transaction opened by the consumer: its
-// writes and the inbox record commit together, or not at all.
+// Handler processa uma mensagem dentro de uma transação aberta pelo consumidor: as
+// gravações dele e o registro no inbox são confirmados juntos, ou nenhum.
 type Handler func(ctx context.Context, tx pgx.Tx, msg Message) error
 
-// Consumer reads one queue at least once and makes the effect happen once.
+// Consumer lê uma fila com entrega "pelo menos uma vez" e faz o efeito acontecer uma vez só.
 type Consumer struct {
 	Conn        *amqp.Connection
 	Pool        *pgxpool.Pool
 	Queue       string
-	Name        string // the inbox's consumer name
-	Prefetch    int    // 10 when zero
-	MaxAttempts int    // 5 when zero
+	Name        string // o nome do consumidor no inbox
+	Prefetch    int    // 10 quando zero
+	MaxAttempts int    // 5 quando zero
 	Retry       []RetryStep
 	Alert       func(ctx context.Context, msg Message, err error)
 	Logger      *slog.Logger
 }
 
-// Run consumes until ctx is canceled. The message in progress is finished before it
-// returns (graceful shutdown).
+// Run consome até ctx ser cancelado. A mensagem em andamento termina antes de ele
+// voltar (encerramento limpo).
 func (c *Consumer) Run(ctx context.Context, handle Handler) error {
 	if c.Prefetch == 0 {
 		c.Prefetch = 10
@@ -91,9 +91,9 @@ func (c *Consumer) Run(ctx context.Context, handle Handler) error {
 			if !ok {
 				return fmt.Errorf("consumidor %s: o canal fechou", c.Queue)
 			}
-			// The delivery is finished even if ctx is canceled meanwhile.
+			// A entrega termina mesmo que ctx seja cancelado no meio.
 			if err := c.handle(context.WithoutCancel(ctx), pub, d, handle); err != nil {
-				_ = d.Nack(false, true) // could not even reroute it: back to the queue
+				_ = d.Nack(false, true) // nem deu para redirecionar: volta para a fila
 				if c.Logger != nil {
 					c.Logger.Error("consumidor: mensagem devolvida à fila", "queue", c.Queue, "id", d.MessageId, "err", err)
 				}
@@ -115,7 +115,7 @@ func toMessage(d amqp.Delivery) Message {
 	return m
 }
 
-// handle returns an error only when the message could not be processed nor rerouted.
+// handle só devolve erro quando a mensagem não pôde ser processada nem redirecionada.
 func (c *Consumer) handle(ctx context.Context, pub *Publisher, d amqp.Delivery, handle Handler) error {
 	msg := toMessage(d)
 
@@ -150,7 +150,7 @@ func (c *Consumer) handle(ctx context.Context, pub *Publisher, d amqp.Delivery, 
 	return pub.Publish(ctx, "", RetryQueue(c.Queue, step.Suffix), msg.ID, d.Body, headers)
 }
 
-// process runs the handler and the inbox record in one transaction.
+// process roda o handler e o registro no inbox numa transação só.
 func (c *Consumer) process(ctx context.Context, msg Message, handle Handler) error {
 	tx, err := c.Pool.Begin(ctx)
 	if err != nil {

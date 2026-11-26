@@ -1,8 +1,8 @@
 package jobs
 
-// The scheduler fires the periodic routines without the system's cron. It only
-// publishes commands (job.<name>) to the outbox; the worker does the work. An advisory
-// lock in Postgres keeps two schedulers from firing the same routine.
+// O scheduler dispara as rotinas periódicas sem o cron do sistema. Ele só publica
+// comandos (job.<nome>) no outbox; quem trabalha é o worker. Uma trava consultiva
+// (advisory lock) no Postgres impede dois schedulers de dispararem a mesma rotina.
 
 import (
 	"context"
@@ -19,13 +19,13 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/outbox"
 )
 
-// Job is one routine and how often it runs.
+// Job é uma rotina e de quanto em quanto tempo ela roda.
 type Job struct {
 	Name  string
 	Every time.Duration
 }
 
-// Jobs are the gateway's routines.
+// Jobs são as rotinas do gateway.
 var Jobs = []Job{
 	{"generate_invoices", time.Hour},
 	{"send_reminders", time.Hour},
@@ -38,7 +38,7 @@ var Jobs = []Job{
 	{"reconcile", 24 * time.Hour},
 }
 
-// Scheduler checks the routines every Tick (one minute).
+// Scheduler confere as rotinas a cada Tick (um minuto).
 type Scheduler struct {
 	Pool   *pgxpool.Pool
 	Clock  clock.Clock
@@ -47,7 +47,7 @@ type Scheduler struct {
 	Logger *slog.Logger
 }
 
-// Run checks the routines until ctx is canceled.
+// Run confere as rotinas até ctx ser cancelado.
 func (s *Scheduler) Run(ctx context.Context) error {
 	tick := s.Tick
 	if tick == 0 {
@@ -67,7 +67,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 	}
 }
 
-// RunOnce publishes every routine that is due, each in its own transaction.
+// RunOnce publica cada rotina que venceu, cada uma na sua transação.
 func (s *Scheduler) RunOnce(ctx context.Context) error {
 	var errs []error
 	for _, j := range s.Jobs {
@@ -76,8 +76,8 @@ func (s *Scheduler) RunOnce(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// fire takes the routine's lock for the transaction (pg_try_advisory_xact_lock: no
-// waiting, released at commit). Without the lock, another scheduler has it: skip.
+// fire pega a trava da rotina durante a transação (pg_try_advisory_xact_lock: sem
+// esperar, solta no commit). Sem a trava, outro scheduler está com ela: pula.
 func (s *Scheduler) fire(ctx context.Context, j Job) error {
 	return database.WithTx(ctx, s.Pool, func(tx pgx.Tx) error {
 		var locked bool

@@ -1,6 +1,6 @@
-// Package entities holds the gateway's entities and their rules: the application
-// (tenant), the subscription, the invoice and the Pix Automático recurrence. No
-// database, no HTTP, no global clock: "now" is always a parameter.
+// O pacote entities guarda as entidades do gateway e as suas regras: a aplicação
+// (inquilino), a assinatura, a fatura e a recorrência do Pix Automático. Sem banco
+// de dados, sem HTTP e sem relógio global: o "agora" é sempre um parâmetro.
 package entities
 
 import (
@@ -13,8 +13,8 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// PolicyOverrides holds only the values an application changed from the gateway's
-// defaults (stored as JSON, empty fields omitted).
+// PolicyOverrides guarda só os valores que uma aplicação mudou em relação ao padrão do
+// gateway (gravado como JSON, sem os campos vazios).
 type PolicyOverrides struct {
 	TrialDays         *int  `json:"trial_days,omitempty"`
 	InvoiceLeadDays   *int  `json:"invoice_lead_days,omitempty"`
@@ -23,7 +23,7 @@ type PolicyOverrides struct {
 	TrialReminderDays []int `json:"trial_reminder_days,omitempty"`
 }
 
-// Application is a registered SyncForge application.
+// Application é uma aplicação da SyncForge cadastrada.
 type Application struct {
 	ID                 string
 	Slug               string
@@ -37,7 +37,7 @@ type Application struct {
 	Active             bool
 }
 
-// Policy is the application's effective policy: the defaults with its overrides.
+// Policy é a política efetiva da aplicação: o padrão com as alterações dela.
 func (a Application) Policy(defaults utils.Policy) utils.Policy {
 	p := defaults
 	o := a.Overrides
@@ -59,7 +59,7 @@ func (a Application) Policy(defaults utils.Policy) utils.Policy {
 	return p
 }
 
-// NewApplication is what the SyncForge provides to register an application.
+// NewApplication é o que a SyncForge informa para cadastrar uma aplicação.
 type NewApplication struct {
 	Slug               string
 	Name               string
@@ -73,9 +73,9 @@ type NewApplication struct {
 
 var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,30}$`)
 
-// Validate checks the registration. Addresses are always https://; only with env
-// "dev" an http:// address on localhost, 127.0.0.1 or a dotless host (a Compose
-// service such as "devapp") is accepted.
+// Validate confere o cadastro. Os endereços são sempre https://; só com env "dev"
+// aceita http:// em localhost, 127.0.0.1 ou num host sem ponto (um serviço do Compose,
+// como o "devapp").
 func (n NewApplication) Validate(env string) error {
 	var errs []error
 	if !slugRe.MatchString(n.Slug) {
@@ -139,8 +139,8 @@ func checkOverrides(o PolicyOverrides) error {
 	return errors.Join(errs...)
 }
 
-// checkLead keeps the invoice lead inside the Pix Automático window: the automatic
-// charge goes to the bank on the same day the invoice is created.
+// checkLead mantém a antecedência da fatura dentro da janela do Pix Automático: a
+// cobrança automática vai ao banco no mesmo dia em que a fatura é criada.
 func checkLead(days int) error {
 	if days < utils.AutoLeadMinDays || days > utils.AutoLeadMaxDays {
 		return fmt.Errorf("antecedência da fatura deve ficar entre %d e %d dias (regra do Pix Automático), veio %d",
@@ -149,8 +149,8 @@ func checkLead(days int) error {
 	return nil
 }
 
-// ValidatePolicy checks an effective policy (the programs call it at startup with
-// the gateway's defaults).
+// ValidatePolicy confere uma política efetiva (os programas a chamam na partida com o
+// padrão do gateway).
 func ValidatePolicy(p utils.Policy) error {
 	var errs []error
 	if p.TrialDays < 0 || p.GraceDays < 0 || p.DueReminderDays < 0 {

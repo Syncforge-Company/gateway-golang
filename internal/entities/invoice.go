@@ -7,7 +7,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// InvoiceStatus is where an invoice is.
+// InvoiceStatus é a situação de uma fatura.
 type InvoiceStatus string
 
 const (
@@ -16,8 +16,9 @@ const (
 	InvoiceCanceled InvoiceStatus = "canceled"
 )
 
-// Method is how an invoice is paid. A boleto carries a Pix QR too, so either pays a
-// one-off invoice; an automatic invoice is only paid by the recurrence's debit.
+// Method é como uma fatura é paga. O boleto também traz um QR do Pix, então qualquer
+// um dos dois paga uma fatura avulsa; uma fatura automática só é paga pelo débito da
+// recorrência.
 type Method string
 
 const (
@@ -26,7 +27,7 @@ const (
 	MethodAutomatic Method = "automatic"
 )
 
-// ParseInvoiceMethod accepts the one-off methods, "pix" or "boleto".
+// ParseInvoiceMethod aceita os métodos avulsos, "pix" ou "boleto".
 func ParseInvoiceMethod(s string) (Method, error) {
 	switch Method(s) {
 	case MethodPix, MethodBoleto:
@@ -35,8 +36,8 @@ func ParseInvoiceMethod(s string) (Method, error) {
 	return "", fmt.Errorf("método inválido: %q (use pix ou boleto)", s)
 }
 
-// Invoice is what one period costs. It records the plan and period it pays for, so
-// a payment knows what to activate.
+// Invoice é quanto custa um período. Ela guarda o plano e o período que paga, para o
+// pagamento saber o que ativar.
 type Invoice struct {
 	ID             string
 	ApplicationID  string
@@ -50,17 +51,17 @@ type Invoice struct {
 	PeriodEnd      time.Time
 	Status         InvoiceStatus
 	BankChargeID   string
-	PixCopyPaste   string // what the customer pays with, kept so the application can show it again
+	PixCopyPaste   string // com o que o cliente paga, guardado para a aplicação poder mostrar de novo
 	BoletoLine     string
 	BoletoURL      string
 	PaidAt         *time.Time
-	Retries        int        // Pix Automático: new attempts already requested
-	FailedAt       *time.Time // Pix Automático: the last attempt failed and no retry is running
+	Retries        int        // Pix Automático: novas tentativas já pedidas
+	FailedAt       *time.Time // Pix Automático: a última tentativa falhou e nenhuma nova está em andamento
 }
 
-// MarkPaid records the payment. It is idempotent (false, nil when already paid). A
-// canceled invoice that the bank says was paid is recorded too: money received is
-// never ignored.
+// MarkPaid registra o pagamento. É idempotente (false, nil quando já estava paga). Uma
+// fatura cancelada que o banco diz que foi paga também é registrada: dinheiro recebido
+// nunca é ignorado.
 func (i *Invoice) MarkPaid(at time.Time) (bool, error) {
 	if i.Status == InvoicePaid {
 		return false, nil
@@ -71,7 +72,7 @@ func (i *Invoice) MarkPaid(at time.Time) (bool, error) {
 	return true, nil
 }
 
-// MarkFailed records a failed Pix Automático debit. Only once per attempt.
+// MarkFailed registra um débito do Pix Automático que falhou. Só uma vez por tentativa.
 func (i *Invoice) MarkFailed(at time.Time) bool {
 	if i.Method != MethodAutomatic || i.Status != InvoiceOpen || i.FailedAt != nil {
 		return false
@@ -84,8 +85,8 @@ func (i Invoice) retryWindowEnd() time.Time {
 	return utils.AddDays(utils.LocalDate(i.DueDate), utils.AutoRetryWindowDays)
 }
 
-// NextRetryDate is the day after the failure, while retries remain and that day is
-// inside the window after the due date.
+// NextRetryDate é o dia seguinte à falha, enquanto restam tentativas e esse dia está
+// dentro da janela depois do vencimento.
 func (i Invoice) NextRetryDate() (time.Time, bool) {
 	if i.FailedAt == nil || i.Retries >= utils.AutoMaxRetries {
 		return time.Time{}, false
@@ -97,14 +98,14 @@ func (i Invoice) NextRetryDate() (time.Time, bool) {
 	return next, true
 }
 
-// CanRetry says whether a new attempt may be requested now.
+// CanRetry diz se uma nova tentativa pode ser pedida agora.
 func (i Invoice) CanRetry(now time.Time) bool {
 	next, ok := i.NextRetryDate()
 	today := utils.LocalDate(now)
 	return ok && !today.Before(next) && !today.After(i.retryWindowEnd())
 }
 
-// StartRetry records that a new attempt was requested.
+// StartRetry registra que uma nova tentativa foi pedida.
 func (i *Invoice) StartRetry(now time.Time) error {
 	if !i.CanRetry(now) {
 		return utils.ErrInvalidTransition
@@ -114,8 +115,8 @@ func (i *Invoice) StartRetry(now time.Time) error {
 	return nil
 }
 
-// RetriesExhausted says the failure can no longer be retried: no attempts left, or
-// the window is over.
+// RetriesExhausted diz que a falha não pode mais ser tentada de novo: acabaram as
+// tentativas ou a janela terminou.
 func (i Invoice) RetriesExhausted(now time.Time) bool {
 	if i.FailedAt == nil || i.CanRetry(now) {
 		return false

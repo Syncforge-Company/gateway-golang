@@ -41,7 +41,7 @@ CREATE TABLE subscriptions (
 );
 CREATE INDEX subscriptions_status_idx ON subscriptions (application_id, status);
 
--- One free trial per document in each application.
+-- Um teste grátis por documento em cada aplicação.
 CREATE TABLE trial_documents (
     application_id uuid NOT NULL REFERENCES applications(id),
     document       text NOT NULL,
@@ -76,7 +76,7 @@ CREATE UNIQUE INDEX invoices_bank_charge_id_key ON invoices (bank_charge_id) WHE
 CREATE INDEX invoices_status_due_idx ON invoices (status, due_date);
 CREATE INDEX invoices_subscription_idx ON invoices (subscription_id);
 
--- Pix Automático authorizations. At most one live (pending or authorized) per subscription.
+-- Autorizações do Pix Automático. No máximo uma viva (pendente ou autorizada) por assinatura.
 CREATE TABLE recurrences (
     id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     application_id     uuid NOT NULL REFERENCES applications(id),
@@ -99,7 +99,7 @@ CREATE UNIQUE INDEX recurrences_one_live_key ON recurrences (subscription_id) WH
 
 CREATE TABLE outbox (
     id           uuid PRIMARY KEY,
-    seq          bigint GENERATED ALWAYS AS IDENTITY, -- publish order (created_at is the same for a whole transaction)
+    seq          bigint GENERATED ALWAYS AS IDENTITY, -- ordem de publicação (o created_at é o mesmo para uma transação inteira)
     routing_key  text NOT NULL,
     payload      jsonb NOT NULL,
     headers      jsonb NOT NULL DEFAULT '{}',
@@ -115,7 +115,7 @@ CREATE TABLE inbox (
     PRIMARY KEY (consumer, message_id)
 );
 
--- Each reminder goes out at most once a day per subscription.
+-- Cada lembrete sai no máximo uma vez por dia por assinatura.
 CREATE TABLE reminders_sent (
     subscription_id uuid NOT NULL REFERENCES subscriptions(id),
     kind            text NOT NULL,

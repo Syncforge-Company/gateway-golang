@@ -12,7 +12,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
-// What the API reads and writes: the JSON of the requests and answers.
+// O que a API lê e escreve: o JSON dos pedidos e das respostas.
 
 type customerIn struct {
 	Name     string `json:"name"`
@@ -24,8 +24,8 @@ func (c customerIn) customer(ref string) (entities.Customer, error) {
 	if strings.TrimSpace(c.Name) == "" || strings.TrimSpace(c.Document) == "" {
 		return entities.Customer{}, server.BadRequest("customer precisa de name, document e email")
 	}
-	// The e-mail goes into the e-mail headers: only one plain address, nothing around it
-	// (no line breaks, display name or list).
+	// O e-mail vai para os cabeçalhos do e-mail: só um endereço simples, sem nada em volta
+	// (sem quebra de linha, nome de exibição ou lista).
 	if addr, err := mail.ParseAddress(c.Email); err != nil || addr.Address != c.Email || addr.Name != "" {
 		return entities.Customer{}, server.BadRequest("customer.email precisa ser um endereço de e-mail simples")
 	}

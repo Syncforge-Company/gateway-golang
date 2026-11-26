@@ -8,8 +8,8 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/outbox"
 )
 
-// Reconcile asks the worker to check, at the bank, every open charge and live
-// recurrence: a lost webhook is corrected the next day at the latest.
+// Reconcile pede ao worker para conferir, no banco, toda cobrança em aberto e toda
+// recorrência viva: um webhook perdido é corrigido no máximo no dia seguinte.
 func (s *Service) Reconcile(ctx context.Context) error {
 	return s.tx(ctx, func(tx pgx.Tx) error {
 		invs, err := s.Invoices.Repo.AllOpen(ctx, tx)
