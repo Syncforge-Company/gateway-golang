@@ -48,7 +48,7 @@ type Bank struct {
 	charges   map[string]*simCharge
 	recs      map[string]*simRecurrence
 	byOurRec  map[string]string // id da nossa recorrência → id no banco
-	byInvoice map[string]string // id da fatura → id da cobrança agendada
+	byInvoice map[string]string // id da fatura → id da cobrança (avulsa ou agendada)
 }
 
 var _ bank.Provider = (*Bank)(nil)
@@ -86,11 +86,16 @@ func (b *Bank) newCharge(invoiceID string, amount utils.Cents, due time.Time, me
 	return c
 }
 
-// CreateCharge cria uma cobrança avulsa.
+// CreateCharge cria uma cobrança avulsa. A mesma fatura devolve a mesma cobrança.
 func (b *Bank) CreateCharge(_ context.Context, req bank.ChargeRequest) (bank.Charge, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.newCharge(req.InvoiceID, req.Amount, req.DueDate, req.Method).Charge, nil
+	if id, ok := b.byInvoice[req.InvoiceID]; ok && req.InvoiceID != "" {
+		return b.charges[id].Charge, nil
+	}
+	c := b.newCharge(req.InvoiceID, req.Amount, req.DueDate, req.Method)
+	b.byInvoice[req.InvoiceID] = c.ID
+	return c.Charge, nil
 }
 
 // GetCharge devolve a cobrança.
