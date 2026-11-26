@@ -23,6 +23,7 @@ type Relay struct {
 	Batch     int           // linhas por transação (50)
 	Interval  time.Duration // pausa quando não há nada para publicar (500ms)
 	Logger    *slog.Logger
+	Heartbeat func() // chamado a cada volta que deu certo (healthcheck); pode ser nil
 }
 
 // Run publica até ctx ser cancelado.
@@ -35,6 +36,9 @@ func (r *Relay) Run(ctx context.Context) error {
 		n, err := r.PublishBatch(ctx)
 		if err != nil && r.Logger != nil && ctx.Err() == nil {
 			r.Logger.Error("relay: lote não publicado, tento de novo", "err", err)
+		}
+		if err == nil && r.Heartbeat != nil {
+			r.Heartbeat()
 		}
 		if n > 0 && err == nil {
 			continue // pode haver mais esperando

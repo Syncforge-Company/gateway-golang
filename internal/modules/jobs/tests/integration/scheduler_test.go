@@ -3,6 +3,7 @@ package integration
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -85,5 +86,19 @@ func TestDefaultJobsCoverEveryRoutine(t *testing.T) {
 		if want[j.Name] != j.Every {
 			t.Errorf("%s every %s", j.Name, j.Every)
 		}
+	}
+}
+
+// O scheduler marca o batimento a cada rodada que deu certo.
+func TestSchedulerBeatsEachRound(t *testing.T) {
+	pool := testdb.Fresh(t)
+	var beats atomic.Int32
+	s := &jobs.Scheduler{Pool: pool, Clock: clock.NewManual(time.Date(2027, 3, 1, 12, 0, 0, 0, time.UTC)), Jobs: testJobs,
+		Tick: 20 * time.Millisecond, Heartbeat: func() { beats.Add(1) }}
+	run, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer cancel()
+	_ = s.Run(run)
+	if beats.Load() < 2 {
+		t.Fatalf("batimentos = %d", beats.Load())
 	}
 }

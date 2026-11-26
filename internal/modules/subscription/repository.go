@@ -58,6 +58,12 @@ func (Repository) GetForUpdate(ctx context.Context, tx pgx.Tx, appID, customerRe
 		WHERE application_id = $1 AND customer_ref = $2 FOR UPDATE`, appID, customerRef))
 }
 
+// Get lê a assinatura do cliente nesta aplicação sem travar a linha (só para leitura).
+func (Repository) Get(ctx context.Context, tx pgx.Tx, appID, customerRef string) (entities.Subscription, error) {
+	return scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM subscriptions
+		WHERE application_id = $1 AND customer_ref = $2`, appID, customerRef))
+}
+
 // GetByIDForUpdate trava uma assinatura achada por uma fatura ou uma recorrência (os
 // avisos do banco não sabem a aplicação: a linha sabe).
 func (Repository) GetByIDForUpdate(ctx context.Context, tx pgx.Tx, id string) (entities.Subscription, error) {

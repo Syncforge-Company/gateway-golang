@@ -31,6 +31,8 @@ type Payer struct {
 }
 
 // ChargeRequest pede uma cobrança avulsa (Pix com vencimento, ou boleto com Pix).
+// InvoiceID é nosso: o banco o usa para nunca criar duas cobranças para a mesma fatura,
+// então repetir o pedido (depois de uma resposta perdida) devolve a mesma cobrança.
 type ChargeRequest struct {
 	InvoiceID   string
 	Amount      utils.Cents

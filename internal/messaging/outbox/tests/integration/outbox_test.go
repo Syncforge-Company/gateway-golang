@@ -2,6 +2,7 @@ package integration
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -124,5 +125,19 @@ func TestRelayLeavesRowWhenBrokerDown(t *testing.T) {
 	_ = pool.QueryRow(ctx, `SELECT published_at FROM outbox WHERE id = $1`, id).Scan(&published)
 	if published != nil {
 		t.Fatal("row marked as published although the broker never confirmed")
+	}
+}
+
+// O relay marca o batimento a cada volta do laço que deu certo: é o que o healthcheck
+// do container confere.
+func TestRelayBeatsWhileRunning(t *testing.T) {
+	pool := testdb.Fresh(t)
+	var beats atomic.Int32
+	r := &outbox.Relay{Pool: pool, Interval: 20 * time.Millisecond, Heartbeat: func() { beats.Add(1) }}
+	run, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer cancel()
+	_ = r.Run(run)
+	if beats.Load() < 2 {
+		t.Fatalf("batimentos = %d", beats.Load())
 	}
 }

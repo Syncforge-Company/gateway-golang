@@ -59,6 +59,25 @@ func TestCreateThenGetPending(t *testing.T) {
 	}
 }
 
+// Pedir de novo a cobrança da mesma fatura (uma tentativa repetida depois de uma
+// resposta perdida) devolve a mesma cobrança: o cliente nunca recebe duas.
+func TestCreateChargeSameInvoiceReturnsSameCharge(t *testing.T) {
+	b, _, _ := newBank(day(3, 1))
+	req := bank.ChargeRequest{InvoiceID: "inv-1", Amount: 6000, DueDate: day(3, 1), Method: entities.MethodPix, Payer: payer}
+	first, err := b.CreateCharge(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := b.CreateCharge(ctx, req)
+	if err != nil || again.ID != first.ID || again.PixCopyPaste != first.PixCopyPaste {
+		t.Fatalf("segunda cobrança da mesma fatura = %+v, %v; a primeira era %s", again, err, first.ID)
+	}
+	other, err := b.CreateCharge(ctx, bank.ChargeRequest{InvoiceID: "inv-2", Amount: 6000, DueDate: day(3, 1), Method: entities.MethodPix, Payer: payer})
+	if err != nil || other.ID == first.ID {
+		t.Fatalf("outra fatura recebeu a mesma cobrança: %+v, %v", other, err)
+	}
+}
+
 func TestPayCallsNoticeAndGetReturnsPaid(t *testing.T) {
 	b, _, rec := newBank(day(3, 1))
 	c, _ := b.CreateCharge(ctx, bank.ChargeRequest{InvoiceID: "inv-1", Amount: 6000, DueDate: day(3, 1), Method: entities.MethodPix, Payer: payer})

@@ -2,9 +2,11 @@ package subscription
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Syncforge-Company/gateway-golang/internal/database"
 	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 )
 
@@ -15,23 +17,27 @@ type View struct {
 	Autopay      *entities.Recurrence // a recorrência viva, ou a última; nil se nunca houve uma
 }
 
-// GetSubscription devolve a assinatura, as faturas e o Pix Automático do cliente.
+// GetSubscription devolve a assinatura, as faturas e o Pix Automático do cliente. É só
+// leitura: não trava nenhuma linha, então nunca espera uma rotina que esteja mexendo nela.
 func (s *Service) GetSubscription(ctx context.Context, a entities.Application, customerRef string) (View, error) {
 	var v View
 	err := s.tx(ctx, func(tx pgx.Tx) error {
-		sub, err := s.loadForApp(ctx, tx, a, customerRef)
+		sub, err := s.Repo.Get(ctx, tx, a.ID, customerRef)
 		if err != nil {
-			return err
+			return customerNotFound(err)
 		}
 		invs, err := s.Invoices.Repo.ListFor(ctx, tx, a.ID, sub.ID)
 		if err != nil {
 			return err
 		}
-		autopay, err := s.Events.AutopayOf(ctx, tx, sub.ID)
-		if err != nil {
+		v = View{Subscription: sub, Invoices: invs}
+		rec, err := s.Autopay.Repo.CurrentFor(ctx, tx, sub.ID)
+		switch {
+		case err == nil:
+			v.Autopay = &rec
+		case !errors.Is(err, database.ErrNotFound):
 			return err
 		}
-		v = View{Subscription: sub, Invoices: invs, Autopay: autopay}
 		return nil
 	})
 	return v, err

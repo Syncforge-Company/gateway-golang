@@ -46,7 +46,7 @@ func ParsePlanCode(s string) (PlanCode, error) {
 	}
 	return PlanCode(s), nil
 }
-	
+
 // Period é de quanto em quanto tempo a assinatura renova.
 type Period string
 

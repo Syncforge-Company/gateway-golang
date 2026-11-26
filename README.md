@@ -10,6 +10,7 @@ direto com o banco, sem intermediário.
 ![RabbitMQ](https://img.shields.io/badge/RabbitMQ-3.13-FF6600?logo=rabbitmq&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+[![CI](https://github.com/Syncforge-Company/gateway-golang/actions/workflows/ci.yml/badge.svg)](https://github.com/Syncforge-Company/gateway-golang/actions/workflows/ci.yml)
 
 </div>
 
@@ -24,7 +25,6 @@ Um serviço único de cobrança para todos os produtos da SyncForge. Cada aplica
 - **O pagamento é reconhecido na hora** pelo aviso do banco, sempre conferido na API do banco antes da baixa.
 - **Quem não paga** recebe lembretes, passa por tentativas e é cancelado automaticamente. Pagando, volta como estava.
 - **A aplicação é avisada de tudo** por eventos assinados (ativou, pagou, atrasou, cancelou) e decide o que liberar ou restringir.
-- **Nota fiscal automática (NFS-e)** emitida pelo Sistema Nacional a cada pagamento, quando habilitada.
 
 ## Arquitetura
 
@@ -63,6 +63,8 @@ Cada programa tem o seu ponto de entrada em `cmd/`, e todos compartilham os paco
 | `cmd/worker` | Consome as filas: confere pagamentos, gera faturas, envia e-mails e entrega os eventos às aplicações. |
 | `cmd/scheduler` | Dispara as rotinas periódicas (faturas a vencer, lembretes, fim de teste, atrasos), uma vez só mesmo com várias instâncias. |
 | `cmd/gatewayctl` | Linha de comando da SyncForge para cadastrar e gerir as aplicações. |
+
+A api, o relay, o worker e o scheduler têm healthcheck no Compose. A api responde o `/healthz`. Os outros três gravam um batimento enquanto o laço deles anda, e `<programa> healthcheck` confere se ele é recente: a imagem não tem shell nem curl, então o próprio binário faz a conferência.
 
 ### Aplicações
 
@@ -122,6 +124,7 @@ Para o fluxo inteiro (api, relay, worker, scheduler e um receptor de eventos de 
 
 ```bash
 make docker-run
+docker compose -f deploy/docker-compose.yml ps   # api, relay, worker e scheduler aparecem "healthy"
 ```
 
 | Comando | O que faz |
@@ -174,7 +177,7 @@ curl -X POST localhost:8080/v1/customers/1/trial -H "X-App: demo" -H "X-Signatur
 | Rota | O que faz |
 |---|---|
 | `POST /v1/customers/{ref}/trial` | Começa o teste grátis |
-| `POST /v1/customers/{ref}/subscribe` | Assina: `pay_method` `invoice` devolve a fatura (Pix ou boleto), `automatic` devolve o QR do Pix Automático |
+| `POST /v1/customers/{ref}/subscribe` | Assina: `pay_method` `invoice` devolve a fatura (Pix ou boleto), `automatic` devolve o QR do Pix Automático. Pedir a fatura com um Pix Automático pendente cancela o pedido pendente; em atraso no Pix Automático, o pedido é recusado (as novas tentativas já estão rodando) |
 | `PUT /v1/customers/{ref}/pay-method` | Troca entre Pix Automático e fatura |
 | `PUT /v1/customers/{ref}/price` | Preço especial (no Pix Automático, devolve o QR do novo valor) |
 | `POST /v1/customers/{ref}/cancel` | Cancela no fim do período |
@@ -217,11 +220,13 @@ internal/               pacotes do projeto (não importáveis de fora)
   messaging/            outbox, inbox e RabbitMQ
   crypto/               segredo cifrado e assinatura HMAC
   config/  clock/  logging/
+  health/               batimento e healthcheck do relay, do worker e do scheduler
   testdb/               apoio aos testes de integração (banco novo e migrado)
 tests/e2e/              ponta a ponta: o gateway inteiro com relay, worker e fila
 migrations/             SQL versionado
 deploy/                 Dockerfile, Compose e Caddyfile
 docs/                   arquitetura.md, hexagonal.md e conceitos.md (notas de estudo)
+.github/workflows/      CI (ci.yml)
 ```
 
 Os casos de uso de um módulo ficam em `usecase_*.go`, um arquivo por caso, quando o service ficaria grande. A organização e a ordem entre os módulos estão em [`docs/arquitetura.md`](docs/arquitetura.md#organização-do-código).
@@ -235,6 +240,18 @@ Os testes de cada pacote ficam na pasta `tests/` dele, separados pelo que precis
 | `tests/e2e/` | De ponta a ponta: em `internal/app/tests/e2e` a API pelo HTTP; em `tests/e2e`, na raiz, o sistema inteiro com relay, worker e fila. |
 
 Como cada pasta de teste é um pacote separado, os testes só enxergam o que o pacote exporta (nomes com maiúscula), como qualquer outro pacote que o usa.
+
+## CI
+
+Todo PR e todo push na `main` rodam o workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml), com três jobs em paralelo:
+
+| Job | O que confere |
+|---|---|
+| gofmt, vet e testes de unidade | formatação, `go vet` e os testes de `tests/unit` |
+| integração e ponta a ponta | todos os testes, com um Postgres e um RabbitMQ de verdade (as mesmas imagens do Compose) |
+| imagem Docker | o build da imagem dos programas |
+
+Para rodar o mesmo localmente: `make vet` e `make itest`.
 
 ## Stack
 

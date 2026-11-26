@@ -6,15 +6,21 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/config"
 	"github.com/Syncforge-Company/gateway-golang/internal/database"
+	"github.com/Syncforge-Company/gateway-golang/internal/health"
 	"github.com/Syncforge-Company/gateway-golang/internal/logging"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/outbox"
 	"github.com/Syncforge-Company/gateway-golang/internal/messaging/rabbitmq"
 )
 
 func main() {
+	// "relay healthcheck": confere o batimento (a imagem não tem shell nem curl).
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		os.Exit(health.Command("relay", time.Minute))
+	}
 	logger := logging.New(os.Getenv("GATEWAY_LOG_LEVEL"))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -56,7 +62,8 @@ func main() {
 	}
 	defer pub.Close()
 
-	relay := &outbox.Relay{Pool: pool, Publisher: pub, Exchange: rabbitmq.Exchange, Logger: logger}
+	relay := &outbox.Relay{Pool: pool, Publisher: pub, Exchange: rabbitmq.Exchange, Logger: logger,
+		Heartbeat: func() { _ = health.Beat(health.Path("relay"), time.Now()) }}
 	logger.Info("relay rodando")
 	if err := relay.Run(ctx); err != nil {
 		logger.Error("relay parou", "err", err)

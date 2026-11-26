@@ -24,7 +24,9 @@ type SubscribeInput struct {
 }
 
 // Subscribe cria uma fatura avulsa que vence hoje e a cobrança dela no banco. Se já
-// houver uma fatura em aberto, ela é devolvida em vez de uma segunda.
+// houver uma fatura avulsa em aberto, ela é devolvida em vez de uma segunda. Uma fatura
+// automática em aberto nunca é devolvida: com um pedido de Pix Automático pendente, ele
+// é cancelado e a avulsa é criada; em atraso no Pix Automático, o pedido é recusado.
 func (s *Service) Subscribe(ctx context.Context, a entities.Application, in SubscribeInput) (entities.Invoice, bank.Charge, error) {
 	var inv entities.Invoice
 	var ch bank.Charge
@@ -36,11 +38,28 @@ func (s *Service) Subscribe(ctx context.Context, a entities.Application, in Subs
 		if sub.Status == entities.StatusActive {
 			return utils.ErrInvalidTransition
 		}
-		if open, err := s.Invoices.Repo.OpenFor(ctx, tx, sub.ID); err == nil {
+		open, err := s.Invoices.Repo.OpenFor(ctx, tx, sub.ID)
+		switch {
+		case errors.Is(err, database.ErrNotFound):
+			// nenhuma fatura em aberto: cria a avulsa abaixo
+		case err != nil:
+			return err
+		case open.Method != entities.MethodAutomatic:
 			inv, ch = open, invoice.ChargeOf(open)
 			return nil
-		} else if !errors.Is(err, database.ErrNotFound) {
-			return err
+		case sub.Status == entities.StatusPastDue:
+			// débito do Pix Automático que falhou: as novas tentativas estão rodando, e
+			// uma fatura avulsa nova seria paga sem renovar o período
+			return utils.ErrInvalidTransition
+		default:
+			// o cliente pediu o Pix Automático e desistiu antes de pagar: cancela o
+			// pedido pendente e a fatura automática dele, e segue com a avulsa
+			if err := s.Autopay.CancelLive(ctx, tx, sub.ID); err != nil {
+				return err
+			}
+			if err := s.Invoices.CancelOpenAutomatic(ctx, tx, sub.ID); err != nil {
+				return err
+			}
 		}
 		today := utils.LocalDate(s.now())
 		inv = entities.Invoice{
