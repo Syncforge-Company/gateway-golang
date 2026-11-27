@@ -25,8 +25,10 @@ const (
 	prodURL    = "https://cdpj.partners.bancointer.com.br"
 	sandboxURL = "https://cdpj-sandbox.partners.uatinter.co"
 	// scopes são as permissões da etapa 1 (Pix com vencimento, boleto com Pix e webhooks),
-	// pedidas num token só.
-	scopes = "cobv.write cobv.read pix.read webhook.write webhook.read boleto-cobranca.write boleto-cobranca.read"
+	// pedidas num token só. O sandbox ganha pix.write (a rota de pagar um Pix de teste);
+	// em produção ele não é pedido, porque a integração não precisa ter.
+	scopes        = "cobv.write cobv.read pix.read webhook.write webhook.read boleto-cobranca.write boleto-cobranca.read"
+	sandboxScopes = scopes + " pix.write"
 	// renewBefore: o token vale 1 h, e o Inter só deixa pedir 5 por minuto. Ele é guardado
 	// e renovado só quando faltam menos de 5 minutos.
 	renewBefore = 5 * time.Minute
@@ -93,6 +95,13 @@ func New(cfg config.Inter, publicURL string, opts ...Option) (*Client, error) {
 	return c, nil
 }
 
+func (c *Client) scopes() string {
+	if c.cfg.Env == "sandbox" {
+		return sandboxScopes
+	}
+	return scopes
+}
+
 // BaseURL é o endereço da API em uso (sandbox ou produção).
 func (c *Client) BaseURL() string { return c.base }
 
@@ -129,7 +138,7 @@ func (c *Client) Token(ctx context.Context) (string, error) {
 	}
 	form := url.Values{
 		"client_id": {c.cfg.ClientID}, "client_secret": {c.cfg.ClientSecret},
-		"grant_type": {"client_credentials"}, "scope": {scopes},
+		"grant_type": {"client_credentials"}, "scope": {c.scopes()},
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/oauth/v2/token", strings.NewReader(form.Encode()))
 	if err != nil {

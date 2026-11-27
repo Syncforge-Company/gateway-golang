@@ -36,6 +36,13 @@ type fakeInter struct {
 	routes  map[string]http.HandlerFunc // "METHOD /caminho"
 	seen    []*http.Request
 	bodies  []string
+	scope   string // o escopo do último token pedido
+}
+
+func (f *fakeInter) lastScope() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.scope
 }
 
 // keyPair cria um certificado autoassinado e devolve o PEM do certificado e da chave.
@@ -106,6 +113,9 @@ func (f *fakeInter) serve(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, `{"title":"Credenciais inválidas"}`, http.StatusBadRequest)
 			return
 		}
+		f.mu.Lock()
+		f.scope = r.PostForm.Get("scope")
+		f.mu.Unlock()
 		n := f.tokens.Add(1)
 		writeJSON(w, http.StatusOK, map[string]any{"access_token": "tok-" + string(rune('0'+n)), "token_type": "Bearer",
 			"expires_in": f.expires, "scope": r.PostForm.Get("scope")})
