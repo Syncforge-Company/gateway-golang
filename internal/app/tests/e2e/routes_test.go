@@ -277,3 +277,23 @@ func TestInvalidCustomerEmailIs400(t *testing.T) {
 		}
 	}
 }
+
+func TestBoletoPDFOverHTTP(t *testing.T) {
+	f := newFixture(t, false)
+	body := subscribeBody("invoice")
+	body["method"] = "boleto"
+	body["customer"].(map[string]any)["address"] = map[string]any{"street": "Av. Djalma Batista", "city": "Manaus", "state": "AM", "zip": "69050010"}
+	code, out, text := f.as("app-b")("POST", "/v1/customers/1/subscribe", body)
+	inv, _ := out["invoice"].(map[string]any)
+	if code != 201 || inv["method"] != "boleto" {
+		t.Fatalf("assinar com boleto = %d %s", code, text)
+	}
+
+	res, pdf := f.request("GET", "/boletos/"+inv["id"].(string)+".pdf", "", "")
+	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "application/pdf" || !strings.HasPrefix(pdf, "%PDF") {
+		t.Fatalf("PDF = %d %s %q", res.StatusCode, res.Header.Get("Content-Type"), pdf)
+	}
+	if res, _ := f.request("GET", "/boletos/6f1c2a3b-0000-4000-8000-000000000000.pdf", "", ""); res.StatusCode != 404 {
+		t.Fatalf("fatura que não existe = %d", res.StatusCode)
+	}
+}

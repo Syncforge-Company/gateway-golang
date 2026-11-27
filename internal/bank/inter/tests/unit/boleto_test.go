@@ -67,7 +67,7 @@ func TestCreateBoleto(t *testing.T) {
 		t.Fatal(err)
 	}
 	if ch.ID != "bol:"+codigo || ch.Status != bank.ChargePending || ch.BoletoLine == "" || ch.PixCopyPaste == "" ||
-		ch.BoletoURL != "https://gateway.example/boletos/"+codigo+".pdf" || ch.Amount != 45000 {
+		ch.BoletoURL != "https://gateway.example/boletos/"+invoiceID+".pdf" || ch.Amount != 45000 {
 		t.Fatalf("cobrança = %+v", ch)
 	}
 

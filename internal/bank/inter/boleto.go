@@ -80,7 +80,11 @@ func (c *Client) createBoleto(ctx context.Context, req bank.ChargeRequest) (bank
 	} else if err != nil {
 		return bank.Charge{}, err
 	}
-	return c.waitBoleto(ctx, created.CodigoSolicitacao)
+	ch, err := c.waitBoleto(ctx, created.CodigoSolicitacao)
+	if err == nil {
+		ch.BoletoURL = c.publicURL + "/boletos/" + req.InvoiceID + ".pdf"
+	}
+	return ch, err
 }
 
 // waitBoleto consulta o boleto até ele sair do processamento (a emissão é assíncrona).
@@ -145,7 +149,8 @@ func (c *Client) cancelBoleto(ctx context.Context, code string) error {
 		map[string]any{"motivoCancelamento": "Fatura cancelada"}, nil)
 }
 
-// BoletoPDF baixa o PDF do boleto (o Inter o devolve em base64, não num link público).
+// BoletoPDF baixa o PDF do boleto (o Inter o devolve em base64, não num link público;
+// o gateway o serve em /boletos/<fatura>.pdf).
 func (c *Client) BoletoPDF(ctx context.Context, chargeID string) ([]byte, error) {
 	code, ok := strings.CutPrefix(chargeID, boletoPrefix)
 	if !ok {
@@ -170,8 +175,7 @@ func (c *Client) boletoCharge(out cobrancaOut) bank.Charge {
 	cb := out.Cobranca
 	ch := bank.Charge{
 		ID: boletoPrefix + cb.CodigoSolicitacao, BoletoLine: out.Boleto.LinhaDigitavel, PixCopyPaste: out.Pix.PixCopiaECola,
-		BoletoURL: c.publicURL + "/boletos/" + cb.CodigoSolicitacao + ".pdf",
-		Amount:    utils.Cents(cb.ValorNominal*100 + 0.5),
+		Amount: utils.Cents(cb.ValorNominal*100 + 0.5),
 	}
 	switch cb.Situacao {
 	case "RECEBIDO", "MARCADO_RECEBIDO":

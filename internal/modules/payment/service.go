@@ -42,6 +42,33 @@ func (s *Service) tx(ctx context.Context, fn func(pgx.Tx) error) error {
 	return database.WithTx(ctx, s.Pool, fn)
 }
 
+// BoletoPDF devolve o PDF do boleto de uma fatura do gateway, pedido ao banco que o
+// emitiu. Fatura que não existe, que não é de boleto, ou banco sem PDF:
+// utils.ErrBoletoNotFound.
+func (s *Service) BoletoPDF(ctx context.Context, invoiceID string) ([]byte, error) {
+	pdfer, ok := s.Bank.(bank.BoletoPDFer)
+	if !ok || !utils.IsUUID(invoiceID) {
+		return nil, utils.ErrBoletoNotFound
+	}
+	var inv entities.Invoice
+	err := s.tx(ctx, func(tx pgx.Tx) error {
+		var err error
+		inv, err = s.Invoices.Repo.Get(ctx, tx, invoiceID)
+		return err
+	})
+	if errors.Is(err, database.ErrNotFound) || (err == nil && (inv.Method != entities.MethodBoleto || inv.BankChargeID == "")) {
+		return nil, utils.ErrBoletoNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	pdf, err := pdfer.BoletoPDF(ctx, inv.BankChargeID)
+	if errors.Is(err, bank.ErrNotFound) {
+		return nil, utils.ErrBoletoNotFound
+	}
+	return pdf, err
+}
+
 // VerifyCharge confere uma cobrança no banco e aplica o que mudou. É o que um aviso do
 // banco dispara: nunca se confia no corpo do aviso, e sim na API do banco.
 func (s *Service) VerifyCharge(ctx context.Context, chargeID string) error {

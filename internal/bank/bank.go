@@ -108,6 +108,12 @@ type ScheduleRequest struct {
 	DueDate      time.Time
 }
 
+// BoletoPDFer é o banco que entrega o PDF do boleto (o Inter não tem link público: o
+// gateway serve o PDF em /boletos/<fatura>.pdf).
+type BoletoPDFer interface {
+	BoletoPDF(ctx context.Context, chargeID string) ([]byte, error)
+}
+
 // Provider é tudo o que o gateway pede a um banco.
 type Provider interface {
 	CreateCharge(ctx context.Context, req ChargeRequest) (Charge, error)

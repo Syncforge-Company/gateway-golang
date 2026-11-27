@@ -114,6 +114,18 @@ func (b *Bank) GetCharge(_ context.Context, id string) (bank.Charge, error) {
 	return c.Charge, nil
 }
 
+// BoletoPDF devolve um PDF de mentira para um boleto simulado (para testar a rota do PDF
+// sem o Inter).
+func (b *Bank) BoletoPDF(_ context.Context, id string) ([]byte, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	c, ok := b.charges[id]
+	if !ok || c.BoletoLine == "" {
+		return nil, bank.ErrNotFound
+	}
+	return []byte("%PDF-1.4\n% boleto simulado " + id + "\n%%EOF\n"), nil
+}
+
 // CancelCharge cancela uma cobrança ainda não paga.
 func (b *Bank) CancelCharge(_ context.Context, id string) error {
 	b.mu.Lock()

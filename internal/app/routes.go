@@ -28,7 +28,7 @@ func (a *App) Handler(o HTTPOptions) http.Handler {
 	mux := http.NewServeMux()
 	srv.RegisterRoutes(mux)
 	(&subscription.Controller{Service: a.Subscriptions, Server: srv}).RegisterRoutes(mux)
-	(&payment.Controller{Server: srv, WebhookSecret: o.WebhookSecret}).RegisterRoutes(mux)
+	(&payment.Controller{Server: srv, Service: a.Payments, WebhookSecret: o.WebhookSecret}).RegisterRoutes(mux)
 	(&checkout.Controller{Service: a.Checkout, Server: srv}).RegisterRoutes(mux)
 	if o.Sim != nil {
 		simulated.RegisterDevRoutes(mux, o.Sim, clk)
