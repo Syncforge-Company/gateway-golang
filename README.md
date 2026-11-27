@@ -148,12 +148,14 @@ O painel do RabbitMQ fica em [localhost:15672](http://localhost:15672). O usuár
 | `GATEWAY_DATABASE_URL`, `GATEWAY_AMQP_URL` | Postgres e RabbitMQ (obrigatórias) |
 | `GATEWAY_MASTER_KEY` | Chave mestra (base64 de 32 bytes) que cifra os segredos das aplicações (obrigatória) |
 | `GATEWAY_ENV` | `prod` (padrão) ou `dev`, que aceita endereços `http://` locais |
-| `GATEWAY_BANK` | `simulated` nesta fase |
+| `GATEWAY_BANK` | `simulated` (padrão) ou `inter` |
 | `GATEWAY_BANK_WEBHOOK_SECRET` | Segredo do aviso do banco (`X-Webhook-Secret`); vazio recusa todo aviso |
 | `GATEWAY_SIM_BANK_URL` | Onde o worker encontra o banco simulado da api |
 | `GATEWAY_TRIAL_DAYS`, `GATEWAY_INVOICE_LEAD_DAYS`, `GATEWAY_GRACE_DAYS`, `GATEWAY_DUE_REMINDER_DAYS`, `GATEWAY_TRIAL_REMINDER_DAYS` | Política padrão (14, 5, 3, 3, `3,1`); a antecedência fica entre 2 e 10 dias |
 | `GATEWAY_SMTP_*`, `GATEWAY_ALERT_EMAIL` | E-mails e o alerta da DLQ; sem SMTP, o worker só registra o assunto |
 | `GATEWAY_CHECKOUT_URL` | Endereço da tela de checkout: monta a `url` das sessões e é a única origem que o CORS libera (padrão `http://localhost:4200`) |
+| `GATEWAY_PUBLIC_URL` | Endereço público do gateway; monta o link do PDF do boleto do Inter (obrigatório com `inter`, `https` em produção) |
+| `GATEWAY_INTER_*` | Credenciais e certificado do Banco Inter (veja [Banco Inter](#banco-inter)) |
 
 ## Cadastrando uma aplicação
 
@@ -210,6 +212,36 @@ curl -X POST localhost:8080/dev/bank/charges/<bank_charge_id>/pay          # ou 
 curl -X POST localhost:8080/dev/bank/recurrences/<id da recorrência>/authorize   # ou /decline, /revoke
 ```
 
+### Banco Inter
+
+Com `GATEWAY_BANK=inter`, as cobranças saem pelo Banco Inter: o Pix é um Pix com vencimento (`cobv`) e o boleto é o boleto com Pix da Cobrança v3, que traz a linha digitável e um QR do Pix. O Pix Automático ainda não sai pelo Inter: com esse banco, o checkout e a API só oferecem `pix` e `boleto` (`automatic` é 400 `method_not_offered`).
+
+1. No Internet Banking do Inter, em **Minhas integrações**, crie a integração (no sandbox, em [developers.inter.co](https://developers.inter.co), que só funciona das 8h às 20h, de segunda a sexta). No sandbox ela já vem com todos os escopos; a de produção passa por uma análise antes de funcionar.
+2. Baixe o certificado e a chave e salve em `secrets/inter/inter.crt` e `secrets/inter/inter.key` (a pasta `secrets/` está no `.gitignore`). O Client Secret aparece uma vez só, no download. O certificado do sandbox vale 30 dias; o de produção, um ano.
+3. Preencha no `.env` as variáveis comentadas do `.env.example`:
+
+| Variável | Para quê |
+|---|---|
+| `GATEWAY_INTER_ENV` | `sandbox` ou `prod`; com `GATEWAY_ENV=prod` (o padrão), só `prod`, então o sandbox roda com `GATEWAY_ENV=dev` |
+| `GATEWAY_INTER_CLIENT_ID`, `GATEWAY_INTER_CLIENT_SECRET` | Credenciais da integração |
+| `GATEWAY_INTER_CERT_FILE`, `GATEWAY_INTER_KEY_FILE` | Certificado e chave do mTLS |
+| `GATEWAY_INTER_PIX_KEY` | Chave Pix da conta que recebe |
+| `GATEWAY_INTER_ACCOUNT` | Número da conta corrente (só quando a integração tem mais de uma conta) |
+| `GATEWAY_INTER_WEBHOOK_TOKEN` | Segredo no caminho do webhook (`openssl rand -hex 32`) |
+
+4. Confira e cadastre os webhooks:
+
+```bash
+make ctl ARGS="inter token"                                   # o Inter aceita as credenciais e o certificado?
+make ctl ARGS="inter webhooks https://inter.gateway.example"  # cadastra os webhooks do Pix e da Cobrança
+make ctl ARGS="inter pagar pix:<txid>"                        # só no sandbox: paga a cobrança (bol:<código> [pix|boleto])
+make test-inter                                               # Pix, boleto e cancelamento de verdade no sandbox
+```
+
+O Inter chama o webhook com o certificado dele (mTLS) e sem assinar o corpo. Por isso o webhook só pede uma conferência: o gateway consulta a cobrança no Inter e decide pelo que o banco responde, nunca pelo aviso. Em produção, o webhook entra por um domínio próprio no Caddy, que exige o certificado do Inter (o bloco comentado em `deploy/Caddyfile`, com o `ca.crt` de **Certificado Webhook** em `secrets/inter/ca.crt`); o domínio principal responde 404 nesse caminho.
+
+O PDF do boleto o Inter não entrega por link: o gateway o serve em `GET /boletos/<fatura>.pdf`, e é esse link que vai na fatura.
+
 ## Estrutura
 
 ```text
@@ -231,7 +263,7 @@ internal/               pacotes do projeto (não importáveis de fora)
   entities/             entidades e suas regras: assinatura, fatura, recorrência, aplicação
   utils/                o que 2+ módulos usam: types, functions, constants, errors
   server/               base da API: JSON, erros, autenticação HMAC
-  bank/                 porta do banco e os seus adaptadores (simulated/)
+  bank/                 porta do banco e os seus adaptadores (simulated/, inter/) e a escolha entre eles (provider/)
   database/             conexão, transação e migrations
   messaging/            outbox, inbox e RabbitMQ
   crypto/               segredo cifrado e assinatura HMAC
