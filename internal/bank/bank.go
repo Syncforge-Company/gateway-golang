@@ -21,6 +21,8 @@ var (
 	ErrOutsideWindow = errors.New("banco: vencimento fora da antecedência permitida (2 a 10 dias)")
 	// ErrRetryNotAllowed quer dizer que nenhuma nova tentativa é permitida agora.
 	ErrRetryNotAllowed = errors.New("banco: nova tentativa não permitida")
+	// ErrNotSupported quer dizer que este banco (ainda) não faz essa operação.
+	ErrNotSupported = errors.New("banco: operação não suportada")
 )
 
 // Payer é quem paga.
