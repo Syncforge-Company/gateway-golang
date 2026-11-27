@@ -82,6 +82,10 @@ test-integration: up
 test-e2e: up
 	@go test -count=1 -p 1 $$(go list ./... | grep /tests/e2e)
 
+## test-inter: testes contra o sandbox do Banco Inter (precisa das variáveis GATEWAY_INTER_* no .env; o sandbox só funciona das 8h às 20h, em dia útil)
+test-inter:
+	@GATEWAY_INTER_SANDBOX=1 go test -count=1 -v ./internal/bank/inter/tests/integration/
+
 ## itest: todos os testes, com o Postgres e o RabbitMQ do Compose (um pacote por vez, cada um recria o banco de teste)
 itest: up
 	@go test -count=1 -p 1 ./...
