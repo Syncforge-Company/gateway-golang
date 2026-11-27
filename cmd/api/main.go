@@ -16,6 +16,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
+	"github.com/Syncforge-Company/gateway-golang/internal/bank"
+	"github.com/Syncforge-Company/gateway-golang/internal/bank/inter"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/config"
@@ -63,24 +65,37 @@ func main() {
 		logger.Error("banco", "err", err)
 		os.Exit(1)
 	}
-	// Os avisos do banco simulado vão para a mesma fila a que um webhook de verdade chegaria.
-	sim := simulated.New(clock.Real{}, func(n simulated.Notice) {
-		key, field := "charge.verify", "charge_id"
-		if n.Kind == "recurrence" {
-			key, field = "recurrence.verify", "recurrence_id"
-		}
-		err := database.WithTx(context.Background(), pool, func(tx pgx.Tx) error {
-			_, err := outbox.Add(context.Background(), tx, key, map[string]string{field: n.ID})
-			return err
-		})
+	// O banco: o Inter de verdade, ou o simulado (só em dev), que vive aqui na api e cujos
+	// avisos vão para a mesma fila a que um webhook de verdade chegaria.
+	var bankProvider bank.Provider
+	var sim *simulated.Bank
+	if cfg.BankProvider == "inter" {
+		bankProvider, err = inter.New(cfg.Inter, cfg.PublicURL)
 		if err != nil {
-			logger.Error("banco simulado: aviso não enfileirado", "kind", n.Kind, "err", err)
+			logger.Error("banco", "err", err)
+			os.Exit(1)
 		}
-	})
+	} else {
+		sim = simulated.New(clock.Real{}, func(n simulated.Notice) {
+			key, field := "charge.verify", "charge_id"
+			if n.Kind == "recurrence" {
+				key, field = "recurrence.verify", "recurrence_id"
+			}
+			err := database.WithTx(context.Background(), pool, func(tx pgx.Tx) error {
+				_, err := outbox.Add(context.Background(), tx, key, map[string]string{field: n.ID})
+				return err
+			})
+			if err != nil {
+				logger.Error("banco simulado: aviso não enfileirado", "kind", n.Kind, "err", err)
+			}
+		})
+		bankProvider = sim
+	}
 
-	gw := app.New(app.Deps{Pool: pool, Bank: sim, Clock: clock.Real{}, Defaults: defaults,
+	gw := app.New(app.Deps{Pool: pool, Bank: bankProvider, Clock: clock.Real{}, Defaults: defaults,
 		MasterKey: cfg.MasterKey, Env: cfg.Env, Logger: logger, CheckoutURL: cfg.CheckoutURL})
-	handler := gw.Handler(app.HTTPOptions{WebhookSecret: cfg.BankWebhookSecret, Sim: sim})
+	handler := gw.Handler(app.HTTPOptions{WebhookSecret: cfg.BankWebhookSecret, Sim: sim,
+		InterWebhookToken: cfg.Inter.WebhookToken})
 
 	server := &http.Server{
 		Addr:         cfg.HTTPAddr,
