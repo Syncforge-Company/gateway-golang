@@ -185,6 +185,8 @@ curl -X POST localhost:8080/v1/customers/1/trial -H "X-App: demo" -H "X-Signatur
 | `POST /v1/customers/{ref}/migrate` | Traz um cliente que já paga, ativo até `next_due_date` |
 | `GET /v1/customers/{ref}/subscription` | Assinatura, faturas e Pix Automático |
 
+O `customer` de qualquer rota pode levar `address` (`street`, `number`, `complement`, `district`, `city`, `state`, `zip`). É opcional, mas o **boleto exige**: pedir boleto sem endereço é 400 `address_required`. O endereço mandado depois (por exemplo, por um cliente em teste) passa a valer para a assinatura dele.
+
 Os eventos chegam no endereço da aplicação, assinados do mesmo jeito, com `X-Event-Id`. A aplicação ignora um `event_id` repetido e descarta um `version` menor que o último que guardou.
 
 ### Checkout

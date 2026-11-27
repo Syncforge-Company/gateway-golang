@@ -51,6 +51,9 @@ func (ctl *Controller) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c, err := entities.NewCustomer(in.Customer.Ref, in.Customer.Name, in.Customer.Document, in.Customer.Email)
+	if err == nil {
+		c, err = c.WithAddress(in.Customer.Address)
+	}
 	if ctl.Server.Invalid(w, r, server.WrapBad(err)) {
 		return
 	}

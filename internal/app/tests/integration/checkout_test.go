@@ -47,7 +47,7 @@ func TestCheckoutPixFlow(t *testing.T) {
 	e.clk.Set(at(3, 10))
 	sess := openCheckout(t, e, e.b, "1")
 	v := e.checkout(sess.ID)
-	if v.Status != entities.CheckoutOpen || v.Payment != nil || v.ApplicationName != e.b.Name || len(v.Session.Methods) != 3 {
+	if v.Status != entities.CheckoutOpen || v.Payment != nil || v.ApplicationName != e.b.Name || len(v.Session.Methods) != 2 { // sem endereço: Pix e Pix Automático
 		t.Fatalf("sessão nova = %+v", v)
 	}
 	v = e.pay(sess.ID, entities.MethodPix)

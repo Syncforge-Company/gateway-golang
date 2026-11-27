@@ -37,4 +37,6 @@ var (
 	ErrMethodNotOffered = errors.New("forma de pagamento não oferecida neste checkout")
 	// ErrInvalidReturnURL quer dizer que a URL de volta não está no domínio do painel da aplicação.
 	ErrInvalidReturnURL = errors.New("URL de volta fora do domínio da aplicação")
+	// ErrAddressRequired quer dizer que o boleto foi pedido sem o endereço do cliente.
+	ErrAddressRequired = errors.New("o boleto precisa do endereço do cliente")
 )

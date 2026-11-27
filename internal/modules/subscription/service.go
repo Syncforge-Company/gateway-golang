@@ -59,6 +59,12 @@ func (s *Service) loadOrCreate(ctx context.Context, tx pgx.Tx, a entities.Applic
 	if errors.Is(err, database.ErrNotFound) {
 		sub = entities.NewWithoutTrial(a.ID, c, plan, s.now())
 		err = s.Repo.Insert(ctx, tx, &sub)
+		return sub, err
+	}
+	if err == nil && c.Address != nil && (sub.Customer.Address == nil || *sub.Customer.Address != *c.Address) {
+		// o cliente que já tinha assinatura (em teste, por exemplo) mandou o endereço agora
+		sub.Customer.Address = c.Address
+		err = s.Repo.SetCustomerAddress(ctx, tx, sub.ID, c.Address)
 	}
 	return sub, err
 }

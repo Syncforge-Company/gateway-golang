@@ -28,6 +28,7 @@ type Payer struct {
 	Name     string
 	Document string
 	Email    string
+	Address  *entities.Address // o boleto exige; o Pix não
 }
 
 // ChargeRequest pede uma cobrança avulsa (Pix com vencimento, ou boleto com Pix).

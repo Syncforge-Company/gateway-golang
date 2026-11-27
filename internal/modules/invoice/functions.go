@@ -24,5 +24,6 @@ func ChargeOf(inv entities.Invoice) bank.Charge {
 
 // PayerOf é quem paga, do jeito que o banco precisa.
 func PayerOf(sub entities.Subscription) bank.Payer {
-	return bank.Payer{Name: sub.Customer.Name, Document: sub.Customer.Document, Email: sub.Customer.Email}
+	return bank.Payer{Name: sub.Customer.Name, Document: sub.Customer.Document, Email: sub.Customer.Email,
+		Address: sub.Customer.Address}
 }

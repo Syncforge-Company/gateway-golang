@@ -19,14 +19,14 @@ type Repository struct{}
 
 const columns = `id, application_id, customer_ref, customer_name, document, email, plan, period,
 	price_cents, custom_price, status, pay_method, trial_ends_at, current_period_end, anchor_day,
-	cancel_at_period_end, canceled_at, version`
+	cancel_at_period_end, canceled_at, version, customer_address`
 
 func scan(row pgx.Row) (entities.Subscription, error) {
 	var s entities.Subscription
 	var trialEnds, periodEnd *time.Time
 	err := row.Scan(&s.ID, &s.ApplicationID, &s.Customer.Ref, &s.Customer.Name, &s.Customer.Document,
 		&s.Customer.Email, &s.Plan, &s.Period, &s.PriceCents, &s.CustomPrice, &s.Status, &s.PayMethod,
-		&trialEnds, &periodEnd, &s.AnchorDay, &s.CancelAtPeriodEnd, &s.CanceledAt, &s.Version)
+		&trialEnds, &periodEnd, &s.AnchorDay, &s.CancelAtPeriodEnd, &s.CanceledAt, &s.Version, &s.Customer.Address)
 	s.TrialEndsAt, s.CurrentPeriodEnd = database.FromNull(trialEnds), database.FromNull(periodEnd)
 	return s, database.NotFound(err)
 }
@@ -40,12 +40,12 @@ func (Repository) Insert(ctx context.Context, tx pgx.Tx, s *entities.Subscriptio
 	err := tx.QueryRow(ctx, `
 		INSERT INTO subscriptions (application_id, customer_ref, customer_name, document, email, plan, period,
 			price_cents, custom_price, status, pay_method, trial_ends_at, current_period_end, anchor_day,
-			cancel_at_period_end, canceled_at, version)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+			cancel_at_period_end, canceled_at, version, customer_address)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
 		RETURNING id`,
 		s.ApplicationID, s.Customer.Ref, s.Customer.Name, s.Customer.Document, s.Customer.Email, s.Plan, s.Period,
 		s.PriceCents, s.CustomPrice, s.Status, s.PayMethod, database.NullTime(s.TrialEndsAt), database.NullTime(s.CurrentPeriodEnd),
-		s.AnchorDay, s.CancelAtPeriodEnd, s.CanceledAt, s.Version).Scan(&s.ID)
+		s.AnchorDay, s.CancelAtPeriodEnd, s.CanceledAt, s.Version, s.Customer.Address).Scan(&s.ID)
 	if err != nil {
 		return fmt.Errorf("assinatura: inserir: %w", err)
 	}
@@ -84,16 +84,26 @@ func (Repository) Update(ctx context.Context, tx pgx.Tx, s entities.Subscription
 	tag, err := tx.Exec(ctx, `
 		UPDATE subscriptions SET customer_name=$3, document=$4, email=$5, plan=$6, period=$7, price_cents=$8,
 			custom_price=$9, status=$10, pay_method=$11, trial_ends_at=$12, current_period_end=$13, anchor_day=$14,
-			cancel_at_period_end=$15, canceled_at=$16, version=$17, updated_at=now()
+			cancel_at_period_end=$15, canceled_at=$16, version=$17, customer_address=$18, updated_at=now()
 		WHERE id = $1 AND version = $2`,
 		s.ID, oldVersion, s.Customer.Name, s.Customer.Document, s.Customer.Email, s.Plan, s.Period, s.PriceCents,
 		s.CustomPrice, s.Status, s.PayMethod, database.NullTime(s.TrialEndsAt), database.NullTime(s.CurrentPeriodEnd), s.AnchorDay,
-		s.CancelAtPeriodEnd, s.CanceledAt, s.Version)
+		s.CancelAtPeriodEnd, s.CanceledAt, s.Version, s.Customer.Address)
 	if err != nil {
 		return fmt.Errorf("assinatura: atualizar: %w", err)
 	}
 	if tag.RowsAffected() == 0 {
 		return database.ErrConflict
+	}
+	return nil
+}
+
+// SetCustomerAddress guarda o endereço que a aplicação mandou para um cliente que já tem
+// assinatura. Não sobe a Version: o endereço não muda nada que a aplicação acompanhe.
+func (Repository) SetCustomerAddress(ctx context.Context, tx pgx.Tx, id string, a *entities.Address) error {
+	_, err := tx.Exec(ctx, `UPDATE subscriptions SET customer_address = $2, updated_at = now() WHERE id = $1`, id, a)
+	if err != nil {
+		return fmt.Errorf("assinatura: guardar endereço: %w", err)
 	}
 	return nil
 }

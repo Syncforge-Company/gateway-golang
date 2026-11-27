@@ -50,7 +50,8 @@ type CheckoutSession struct {
 // AllMethods são as formas que um checkout pode oferecer.
 var AllMethods = []Method{MethodPix, MethodBoleto, MethodAutomatic}
 
-// NewCheckoutSession cria a sessão. Sem methods, oferece as três formas.
+// NewCheckoutSession cria a sessão. Sem methods, oferece as três formas (o boleto só
+// quando o cliente tem endereço). Boleto pedido sem endereço é utils.ErrAddressRequired.
 func NewCheckoutSession(appID string, c Customer, plan utils.PlanCode, period utils.Period, price utils.Cents,
 	methods []Method, successURL, cancelURL string, now time.Time) (CheckoutSession, error) {
 	if price <= 0 {
@@ -58,6 +59,12 @@ func NewCheckoutSession(appID string, c Customer, plan utils.PlanCode, period ut
 	}
 	if len(methods) == 0 {
 		methods = AllMethods
+		if c.Address == nil {
+			methods = []Method{MethodPix, MethodAutomatic}
+		}
+	}
+	if c.Address == nil && slices.Contains(methods, MethodBoleto) {
+		return CheckoutSession{}, utils.ErrAddressRequired
 	}
 	var offered []Method
 	for _, m := range methods {

@@ -10,10 +10,11 @@ import (
 // docs/checkout.md).
 
 type customerIn struct {
-	Ref      string `json:"ref"`
-	Name     string `json:"name"`
-	Document string `json:"document"`
-	Email    string `json:"email"`
+	Ref      string            `json:"ref"`
+	Name     string            `json:"name"`
+	Document string            `json:"document"`
+	Email    string            `json:"email"`
+	Address  *entities.Address `json:"address"` // opcional; o boleto exige
 }
 
 type createIn struct {

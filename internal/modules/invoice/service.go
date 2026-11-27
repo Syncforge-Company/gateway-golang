@@ -13,6 +13,7 @@ import (
 	"github.com/Syncforge-Company/gateway-golang/internal/database"
 	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/modules/event"
+	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
 
 // Service cria e cancela cobranças. Ele nunca abre transação: todo método roda dentro
@@ -26,6 +27,9 @@ type Service struct {
 // CreateOneOff grava uma fatura avulsa, cria a cobrança dela no banco e publica
 // invoice.created. A chamada ao banco roda dentro da transação: se falhar, nada é gravado.
 func (s *Service) CreateOneOff(ctx context.Context, tx pgx.Tx, a entities.Application, sub entities.Subscription, inv *entities.Invoice) (bank.Charge, error) {
+	if inv.Method == entities.MethodBoleto && sub.Customer.Address == nil {
+		return bank.Charge{}, utils.ErrAddressRequired // o banco imprime o endereço do pagador no boleto
+	}
 	if err := s.Repo.Insert(ctx, tx, inv); err != nil {
 		return bank.Charge{}, err
 	}

@@ -17,7 +17,7 @@ type Repository struct{}
 
 const columns = `id, application_id, customer_ref, customer_name, document, email, plan, period, price_cents,
 	methods, success_url, cancel_url, status, method, invoice_id, recurrence_id, authorization_qr,
-	authorization_expires_at, expires_at, created_at`
+	authorization_expires_at, expires_at, created_at, customer_address`
 
 func scan(row pgx.Row) (entities.CheckoutSession, error) {
 	var s entities.CheckoutSession
@@ -25,7 +25,7 @@ func scan(row pgx.Row) (entities.CheckoutSession, error) {
 	var method, invoiceID, recurrenceID, qr *string
 	err := row.Scan(&s.ID, &s.ApplicationID, &s.Customer.Ref, &s.Customer.Name, &s.Customer.Document, &s.Customer.Email,
 		&s.Plan, &s.Period, &s.PriceCents, &methods, &s.SuccessURL, &s.CancelURL, &s.Status, &method, &invoiceID,
-		&recurrenceID, &qr, &s.AuthorizationExpiresAt, &s.ExpiresAt, &s.CreatedAt)
+		&recurrenceID, &qr, &s.AuthorizationExpiresAt, &s.ExpiresAt, &s.CreatedAt, &s.Customer.Address)
 	if err != nil {
 		if database.NotFound(err) == database.ErrNotFound {
 			return s, utils.ErrCheckoutNotFound
@@ -49,10 +49,10 @@ func (Repository) Insert(ctx context.Context, tx pgx.Tx, s *entities.CheckoutSes
 	}
 	err := tx.QueryRow(ctx, `
 		INSERT INTO checkout_sessions (application_id, customer_ref, customer_name, document, email, plan, period,
-			price_cents, methods, success_url, cancel_url, status, expires_at, created_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+			price_cents, methods, success_url, cancel_url, status, expires_at, created_at, customer_address)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
 		s.ApplicationID, s.Customer.Ref, s.Customer.Name, s.Customer.Document, s.Customer.Email, s.Plan, s.Period,
-		s.PriceCents, methods, s.SuccessURL, s.CancelURL, s.Status, s.ExpiresAt, s.CreatedAt).Scan(&s.ID)
+		s.PriceCents, methods, s.SuccessURL, s.CancelURL, s.Status, s.ExpiresAt, s.CreatedAt, s.Customer.Address).Scan(&s.ID)
 	if err != nil {
 		return fmt.Errorf("checkout: inserir: %w", err)
 	}
