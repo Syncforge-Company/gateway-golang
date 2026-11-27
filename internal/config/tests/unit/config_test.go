@@ -81,9 +81,6 @@ func TestSimulatedBankOnlyInDev(t *testing.T) {
 	if err := config.CheckBank(config.Config{Env: "dev", BankProvider: "simulated"}); err != nil {
 		t.Fatalf("dev + simulated: %v", err)
 	}
-	if err := config.CheckBank(config.Config{Env: "dev", BankProvider: "inter"}); err == nil {
-		t.Fatal("inter is not available in this phase")
-	}
 }
 
 func TestCheckoutURL(t *testing.T) {

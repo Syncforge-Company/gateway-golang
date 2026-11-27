@@ -26,6 +26,20 @@ x-gateway: &gateway
     GATEWAY_SMTP_PASS: ${GATEWAY_SMTP_PASS:-}
     GATEWAY_SMTP_FROM: ${GATEWAY_SMTP_FROM:-}
     GATEWAY_ALERT_EMAIL: ${GATEWAY_ALERT_EMAIL:-}
+    # Banco: simulated (dev) ou inter. Com o Inter, o certificado e a chave da integração
+    # ficam em secrets/inter/ (fora do git), montado só para leitura em /run/secrets/inter.
+    GATEWAY_BANK: ${GATEWAY_BANK:-simulated}
+    GATEWAY_PUBLIC_URL: ${GATEWAY_PUBLIC_URL:-}
+    GATEWAY_INTER_ENV: ${GATEWAY_INTER_ENV:-sandbox}
+    GATEWAY_INTER_CLIENT_ID: ${GATEWAY_INTER_CLIENT_ID:-}
+    GATEWAY_INTER_CLIENT_SECRET: ${GATEWAY_INTER_CLIENT_SECRET:-}
+    GATEWAY_INTER_CERT_FILE: /run/secrets/inter/inter.crt
+    GATEWAY_INTER_KEY_FILE: /run/secrets/inter/inter.key
+    GATEWAY_INTER_PIX_KEY: ${GATEWAY_INTER_PIX_KEY:-}
+    GATEWAY_INTER_ACCOUNT: ${GATEWAY_INTER_ACCOUNT:-}
+    GATEWAY_INTER_WEBHOOK_TOKEN: ${GATEWAY_INTER_WEBHOOK_TOKEN:-}
+  volumes:
+    - ../secrets/inter:/run/secrets/inter:ro
   depends_on: &gateway-deps
     postgres:
       condition: service_healthy
