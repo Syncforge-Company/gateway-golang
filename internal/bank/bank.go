@@ -21,6 +21,8 @@ var (
 	ErrOutsideWindow = errors.New("banco: vencimento fora da antecedência permitida (2 a 10 dias)")
 	// ErrRetryNotAllowed quer dizer que nenhuma nova tentativa é permitida agora.
 	ErrRetryNotAllowed = errors.New("banco: nova tentativa não permitida")
+	// ErrNotSupported quer dizer que este banco (ainda) não faz essa operação.
+	ErrNotSupported = errors.New("banco: operação não suportada")
 )
 
 // Payer é quem paga.
@@ -28,6 +30,7 @@ type Payer struct {
 	Name     string
 	Document string
 	Email    string
+	Address  *entities.Address // o boleto exige; o Pix não
 }
 
 // ChargeRequest pede uma cobrança avulsa (Pix com vencimento, ou boleto com Pix).
@@ -103,6 +106,26 @@ type ScheduleRequest struct {
 	InvoiceID    string
 	Amount       utils.Cents
 	DueDate      time.Time
+}
+
+// MethodSupporter é o banco que não faz todas as formas (o Inter, na etapa 1, sem o Pix
+// Automático). O banco que não diz nada faz todas.
+type MethodSupporter interface {
+	Supports(m entities.Method) bool
+}
+
+// Supports diz se o banco faz a forma m.
+func Supports(p Provider, m entities.Method) bool {
+	if s, ok := p.(MethodSupporter); ok {
+		return s.Supports(m)
+	}
+	return true
+}
+
+// BoletoPDFer é o banco que entrega o PDF do boleto (o Inter não tem link público: o
+// gateway serve o PDF em /boletos/<fatura>.pdf).
+type BoletoPDFer interface {
+	BoletoPDF(ctx context.Context, chargeID string) ([]byte, error)
 }
 
 // Provider é tudo o que o gateway pede a um banco.

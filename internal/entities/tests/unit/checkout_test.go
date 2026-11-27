@@ -14,9 +14,16 @@ var (
 	buyer = entities.Customer{Ref: "42", Name: "Loja Exemplo", Document: "12345678000190", Email: "financeiro@loja.example"}
 )
 
+// newSession abre uma sessão de um comprador com endereço (o boleto exige).
 func newSession(t *testing.T, methods []entities.Method) entities.CheckoutSession {
 	t.Helper()
-	s, err := entities.NewCheckoutSession("app-1", buyer, "plus", utils.PeriodYearly, 45000, methods,
+	c := buyer
+	addr, err := entities.NewAddress(validAddress())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Address = &addr
+	s, err := entities.NewCheckoutSession("app-1", c, "plus", utils.PeriodYearly, 45000, methods,
 		"https://app.example/ok", "https://app.example/plano", now0)
 	if err != nil {
 		t.Fatal(err)

@@ -106,3 +106,34 @@ func TestCheckoutCORS(t *testing.T) {
 		t.Fatalf("preflight = %d %v", res.StatusCode, res.Header)
 	}
 }
+
+// O boleto exige o endereço do cliente: a aplicação descobre na hora de abrir a sessão,
+// com um código próprio, e um endereço inválido diz qual campo está errado.
+func TestCheckoutBoletoNeedsAddressOverHTTP(t *testing.T) {
+	f := newFixture(t, false)
+	call := f.as("app-a")
+
+	body := checkoutBody("https://app-a.example/ok")
+	body["methods"] = []string{"pix", "boleto"}
+	status, out, text := call("POST", "/v1/checkout/sessions", body)
+	if status != http.StatusBadRequest || out["error"] != "address_required" {
+		t.Fatalf("boleto sem endereço = %d %s", status, text)
+	}
+
+	addr := map[string]any{"street": "Av. Djalma Batista", "number": "1200", "city": "Manaus", "state": "XX", "zip": "69050-010"}
+	body["customer"].(map[string]any)["address"] = addr
+	status, out, text = call("POST", "/v1/checkout/sessions", body)
+	if status != http.StatusBadRequest || out["error"] != "invalid_request" || !strings.Contains(text, "address.state") {
+		t.Fatalf("UF inválida = %d %s", status, text)
+	}
+
+	addr["state"] = "am"
+	status, out, text = call("POST", "/v1/checkout/sessions", body)
+	if status != http.StatusCreated {
+		t.Fatalf("com endereço = %d %s", status, text)
+	}
+	res, page := f.request("POST", "/checkout/sessions/"+out["id"].(string)+"/pay", "", `{"method":"boleto"}`)
+	if res.StatusCode != http.StatusOK || !strings.Contains(page, `"boleto_line":"`) || strings.Contains(page, "Djalma") {
+		t.Fatalf("pagar com boleto = %d %s", res.StatusCode, page)
+	}
+}

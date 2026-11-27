@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
+	"github.com/Syncforge-Company/gateway-golang/internal/bank"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/crypto/hmacsig"
@@ -30,18 +31,25 @@ type fixture struct {
 	pool    *pgxpool.Pool
 	srv     *httptest.Server
 	reg     *application.Service
+	gw      *app.App
 	secrets map[string]string
 }
 
-func newFixture(t *testing.T, simulatedBank bool) *fixture {
+// newFixture sobe a API com o banco simulado; wrap (opcional) embrulha o banco, para
+// testar bancos que não fazem tudo.
+func newFixture(t *testing.T, simulatedBank bool, wrap ...func(*simulated.Bank) bank.Provider) *fixture {
 	t.Helper()
 	pool := testdb.Fresh(t)
 	clk := clock.NewManual(time.Now())
 	sim := simulated.New(clk, nil)
-	gw := app.New(app.Deps{Pool: pool, Bank: sim, Clock: clk, MasterKey: [32]byte{5}, Env: "prod", CheckoutURL: checkoutURL,
+	var provider bank.Provider = sim
+	for _, w := range wrap {
+		provider = w(sim)
+	}
+	gw := app.New(app.Deps{Pool: pool, Bank: provider, Clock: clk, MasterKey: [32]byte{5}, Env: "prod", CheckoutURL: checkoutURL,
 		Defaults: utils.Policy{TrialDays: 14, InvoiceLeadDays: 5, GraceDays: 3, DueReminderDays: 3, TrialReminderDays: []int{3, 1}}})
 	reg := gw.Applications
-	f := &fixture{t: t, pool: pool, reg: reg, secrets: map[string]string{}}
+	f := &fixture{t: t, pool: pool, reg: reg, gw: gw, secrets: map[string]string{}}
 	for _, slug := range []string{"app-a", "app-b"} {
 		_, secret, err := reg.Create(ctx, entities.NewApplication{Slug: slug, Name: "App " + slug, EventsURL: "https://" + slug + ".example/e",
 			SenderName: "Equipe", ReplyTo: "c@" + slug + ".example", PanelURL: "https://" + slug + ".example", InvoiceDescription: "Licença"})
@@ -50,7 +58,7 @@ func newFixture(t *testing.T, simulatedBank bool) *fixture {
 		}
 		f.secrets[slug] = secret
 	}
-	opts := app.HTTPOptions{WebhookSecret: "segredo-webhook", Clock: clock.Real{}}
+	opts := app.HTTPOptions{WebhookSecret: "segredo-webhook", InterWebhookToken: "token-inter", Clock: clock.Real{}}
 	if simulatedBank {
 		opts.Sim = sim
 	}
@@ -275,5 +283,25 @@ func TestInvalidCustomerEmailIs400(t *testing.T) {
 		if code, resp, _ := f.as("app-a")("POST", "/v1/customers/1/trial", body); code != 400 || resp["error"] != "invalid_request" {
 			t.Errorf("%q: %d %v", email, code, resp)
 		}
+	}
+}
+
+func TestBoletoPDFOverHTTP(t *testing.T) {
+	f := newFixture(t, false)
+	body := subscribeBody("invoice")
+	body["method"] = "boleto"
+	body["customer"].(map[string]any)["address"] = map[string]any{"street": "Av. Djalma Batista", "city": "Manaus", "state": "AM", "zip": "69050010"}
+	code, out, text := f.as("app-b")("POST", "/v1/customers/1/subscribe", body)
+	inv, _ := out["invoice"].(map[string]any)
+	if code != 201 || inv["method"] != "boleto" {
+		t.Fatalf("assinar com boleto = %d %s", code, text)
+	}
+
+	res, pdf := f.request("GET", "/boletos/"+inv["id"].(string)+".pdf", "", "")
+	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "application/pdf" || !strings.HasPrefix(pdf, "%PDF") {
+		t.Fatalf("PDF = %d %s %q", res.StatusCode, res.Header.Get("Content-Type"), pdf)
+	}
+	if res, _ := f.request("GET", "/boletos/6f1c2a3b-0000-4000-8000-000000000000.pdf", "", ""); res.StatusCode != 404 {
+		t.Fatalf("fatura que não existe = %d", res.StatusCode)
 	}
 }

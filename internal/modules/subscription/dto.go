@@ -13,13 +13,17 @@ import (
 // O que a API lê e escreve: o JSON dos pedidos e das respostas.
 
 type customerIn struct {
-	Name     string `json:"name"`
-	Document string `json:"document"`
-	Email    string `json:"email"`
+	Name     string            `json:"name"`
+	Document string            `json:"document"`
+	Email    string            `json:"email"`
+	Address  *entities.Address `json:"address"` // opcional; o boleto exige
 }
 
 func (c customerIn) customer(ref string) (entities.Customer, error) {
 	cust, err := entities.NewCustomer(ref, c.Name, c.Document, c.Email)
+	if err == nil {
+		cust, err = cust.WithAddress(c.Address)
+	}
 	return cust, server.WrapBad(err)
 }
 

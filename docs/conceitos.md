@@ -156,3 +156,13 @@ Mapa do que mudou de lugar:
 - **Situação calculada na leitura:** só `open` e `pending` são gravados; `completed` e `expired` saem da fatura e da recorrência na hora da consulta. Assim a sessão nunca fica desatualizada em relação ao pagamento, e não precisa de evento para se atualizar.
 - **Sem regra nova de cobrança:** pagar no checkout chama os mesmos `Subscribe` e `SubscribeAutomatic` da API. O checkout só guarda a escolha e confere que a fatura devolvida tem o mesmo plano, período e valor da sessão.
 
+## Banco Inter
+
+- **mTLS:** no TLS comum só o servidor mostra certificado. No mTLS (TLS mútuo) o cliente também mostra o dele, e o Inter só aceita a conexão de quem tem o certificado da integração. Em Go, é o `tls.Config{Certificates: ...}` do `http.Transport`. O Client Secret sozinho não basta: sem a chave privada do certificado, nem o token sai.
+- **Token com cache:** o token OAuth (`client_credentials`) vale uma hora, e o Inter limita os pedidos de token por minuto. Por isso o cliente guarda o token e só pede outro 5 minutos antes de vencer, com um mutex para que duas chamadas ao mesmo tempo não peçam dois. Um 401 descarta o token e tenta uma vez com um novo.
+- **Escopos:** o token pede só o que o gateway usa (`cobv.write`, `cobv.read`, `pix.read`, `boleto-cobranca.write`, `boleto-cobranca.read`, `webhook.write`, `webhook.read`). O `pix.write`, que paga uma cobrança, só é pedido no sandbox.
+- **Boleto assíncrono:** a emissão do boleto devolve só um `codigoSolicitacao`; a linha digitável e o Pix aparecem depois. O cliente consulta a cada segundo, até 15 segundos, e trata `FALHA_EMISSAO` como erro. Uma emissão repetida em 30 minutos é recusada como duplicada: aí o boleto que já existe é achado pelo `seuNumero` (os 15 primeiros caracteres do id da fatura), e a fatura não ganha dois boletos.
+- **Id com prefixo:** o id que o gateway guarda diz de onde veio a cobrança (`pix:<txid>` ou `bol:<código>`), e consultar ou cancelar escolhe a API do Inter pelo prefixo, sem uma coluna a mais.
+- **Webhook só pede conferência:** o Inter não assina o corpo do aviso. Quem garante que o aviso veio do Inter é o mTLS no Caddy, e o token no caminho é uma segunda barreira. Mesmo assim o aviso não muda nada sozinho: ele só enfileira um `charge.verify`, e a fatura muda pelo que a consulta ao Inter responde. Um aviso falso vira, no máximo, uma consulta a mais.
+- **Interface opcional:** nem todo banco faz tudo. `bank.MethodSupporter` diz as formas que o banco oferece (o Inter, por enquanto, não faz Pix Automático) e `bank.BoletoPDFer` diz que ele entrega o PDF. Quem usa pergunta com um type assertion; o banco simulado, que faz tudo, não precisa implementar nada a mais.
+

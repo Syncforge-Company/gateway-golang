@@ -15,6 +15,12 @@ func setRequired(t *testing.T) {
 	t.Setenv("GATEWAY_DATABASE_URL", "postgres://u:p@localhost:5432/db")
 	t.Setenv("GATEWAY_AMQP_URL", "amqp://u:p@localhost:5672/")
 	t.Setenv("GATEWAY_MASTER_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	// o make exporta o .env da máquina: o banco e o checkout de lá não entram no teste
+	for _, name := range []string{"GATEWAY_BANK", "GATEWAY_PUBLIC_URL", "GATEWAY_CHECKOUT_URL",
+		"GATEWAY_INTER_ENV", "GATEWAY_INTER_CLIENT_ID", "GATEWAY_INTER_CLIENT_SECRET", "GATEWAY_INTER_CERT_FILE",
+		"GATEWAY_INTER_KEY_FILE", "GATEWAY_INTER_PIX_KEY", "GATEWAY_INTER_ACCOUNT", "GATEWAY_INTER_WEBHOOK_TOKEN"} {
+		t.Setenv(name, "")
+	}
 }
 
 func TestLoadFailsWithoutRequired(t *testing.T) {
@@ -80,9 +86,6 @@ func TestSimulatedBankOnlyInDev(t *testing.T) {
 	}
 	if err := config.CheckBank(config.Config{Env: "dev", BankProvider: "simulated"}); err != nil {
 		t.Fatalf("dev + simulated: %v", err)
-	}
-	if err := config.CheckBank(config.Config{Env: "dev", BankProvider: "inter"}); err == nil {
-		t.Fatal("inter is not available in this phase")
 	}
 }
 

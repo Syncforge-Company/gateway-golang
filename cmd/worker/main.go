@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
-	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
+	"github.com/Syncforge-Company/gateway-golang/internal/bank/provider"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/config"
 	"github.com/Syncforge-Company/gateway-golang/internal/database"
@@ -69,7 +69,10 @@ func main() {
 	if err := config.CheckBank(cfg); err != nil {
 		fail("banco", err)
 	}
-	bank := &simulated.Client{BaseURL: cfg.SimBankURL}
+	bank, err := provider.Remote(cfg)
+	if err != nil {
+		fail("banco", err)
+	}
 
 	gw := app.New(app.Deps{Pool: pool, Bank: bank, Clock: clock.Real{}, Defaults: defaults,
 		MasterKey: cfg.MasterKey, Env: cfg.Env, Logger: logger})

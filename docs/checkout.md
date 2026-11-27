@@ -37,7 +37,11 @@ A aplicação fica sabendo do pagamento pelos eventos de sempre (`invoice.paid`,
 
 ```json
 {
-  "customer": { "ref": "42", "name": "Loja Exemplo", "document": "12345678000190", "email": "financeiro@loja.example" },
+  "customer": {
+    "ref": "42", "name": "Loja Exemplo", "document": "12345678000190", "email": "financeiro@loja.example",
+    "address": { "street": "Av. Djalma Batista", "number": "1200", "complement": "sala 3", "district": "Chapada",
+                 "city": "Manaus", "state": "AM", "zip": "69050-010" }
+  },
   "plan": "plus",
   "period": "yearly",
   "price_cents": 45000,
@@ -47,7 +51,8 @@ A aplicação fica sabendo do pagamento pelos eventos de sempre (`invoice.paid`,
 }
 ```
 
-- `methods` é opcional (padrão: as três). São as formas que a tela oferece.
+- `methods` é opcional. São as formas que a tela oferece; o padrão são as três, ou só Pix e Pix Automático quando o cliente não tem endereço.
+- `customer.address` é opcional, mas o **boleto exige**: o banco imprime o endereço do pagador no título. Obrigatórios nele: `street`, `city`, `state` (UF) e `zip` (CEP, com ou sem hífen); `number`, `complement` e `district` são opcionais. Pedir `boleto` sem endereço é 400 `address_required`.
 - `success_url` e `cancel_url` precisam estar no **mesmo host do `panel_url`** da aplicação, em https. Assim ninguém usa o checkout para mandar o cliente a um site falso.
 - Cliente com assinatura **ativa** recebe 409 `invalid_transition`: ele já paga.
 

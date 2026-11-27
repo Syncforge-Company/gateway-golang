@@ -45,6 +45,7 @@ type Customer struct {
 	Name     string
 	Document string
 	Email    string
+	Address  *Address // opcional; o boleto exige
 }
 
 // NewCustomer confere os dados do cliente que a aplicação manda. O e-mail vai para os
