@@ -42,18 +42,18 @@ func request(m entities.Method) bank.ChargeRequest {
 	}
 }
 
-// paid espera a cobrança constar como paga (o sandbox processa em segundos).
+// paid espera a cobrança constar como paga (o Pix do sandbox leva cerca de um minuto).
 func paid(t *testing.T, c *inter.Client, id string) bank.Charge {
 	t.Helper()
 	ctx := context.Background()
-	for range 30 {
+	for range 60 {
 		ch, err := c.GetCharge(ctx, id)
 		if err == nil && ch.Status == bank.ChargePaid {
 			return ch
 		}
 		time.Sleep(2 * time.Second)
 	}
-	t.Fatalf("%s não ficou paga em 60 s", id)
+	t.Fatalf("%s não ficou paga em 2 minutos", id)
 	return bank.Charge{}
 }
 

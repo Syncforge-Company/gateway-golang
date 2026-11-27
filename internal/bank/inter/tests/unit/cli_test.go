@@ -52,7 +52,7 @@ func TestCLIPaySandbox(t *testing.T) {
 	f, cfg, roots := newFakeInter(t)
 	f.on("GET /pix/v2/cobv/"+txid, func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, cobv("ATIVA")) })
 	var pixBody, bolBody map[string]any
-	f.on("POST /pix/v2/cobv/pagar/"+txid, func(w http.ResponseWriter, _ *http.Request) {
+	f.on("POST /pix/v2/sandbox/cob/pagamento", func(w http.ResponseWriter, _ *http.Request) {
 		_, pixBody = f.last()
 		writeJSON(w, http.StatusCreated, map[string]any{"e2e": "E1"})
 	})
@@ -61,7 +61,9 @@ func TestCLIPaySandbox(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	c := f.client(t, cfg, roots)
-	if code, out, errOut := run(t, c, "pagar", "pix:"+txid); code != 0 || pixBody["valor"] != 450.0 {
+	// a rota cobv/pagar/{txid} da documentação responde 404 no sandbox; o pagamento pelo
+	// Copia e Cola funciona
+	if code, out, errOut := run(t, c, "pagar", "pix:"+txid); code != 0 || pixBody["valor"] != 450.0 || pixBody["qrCode"] != "00020101021226...INTER" {
 		t.Fatalf("pagar Pix = %d %s %s, corpo %v", code, out, errOut, pixBody)
 	}
 	if code, _, _ := run(t, c, "pagar", "bol:"+codigo); code != 0 || bolBody["pagarCom"] != "PIX" {

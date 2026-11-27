@@ -92,7 +92,10 @@ func (c *Client) PaySandbox(ctx context.Context, chargeID, via string) error {
 		if err != nil {
 			return err
 		}
-		return c.Do(ctx, "POST", "/pix/v2/cobv/pagar/"+txid, map[string]any{"valor": float64(ch.Amount) / 100}, nil)
+		// a rota cobv/pagar/{txid} da documentação responde 404 no sandbox; esta, que paga
+		// pelo Copia e Cola, funciona para a cobrança com vencimento também
+		return c.Do(ctx, "POST", "/pix/v2/sandbox/cob/pagamento",
+			map[string]any{"qrCode": ch.PixCopyPaste, "valor": float64(ch.Amount) / 100}, nil)
 	case strings.HasPrefix(chargeID, boletoPrefix):
 		with := map[string]string{"pix": "PIX", "boleto": "BOLETO"}[via]
 		if with == "" {

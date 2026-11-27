@@ -102,13 +102,17 @@ func (c *Client) waitBoleto(ctx context.Context, code string) (bank.Charge, erro
 			if !c.now().Before(deadline) {
 				return bank.Charge{}, fmt.Errorf("inter: boleto %s ainda em processamento depois de %s", code, c.boletoWait)
 			}
-			select {
-			case <-ctx.Done():
-				return bank.Charge{}, ctx.Err()
-			case <-time.After(c.boletoEvery):
-			}
 		default:
-			return c.boletoCharge(out), nil
+			// o Pix do boleto chega um pouco depois da linha digitável: espera por ele no
+			// mesmo prazo; sem ele, o boleto vale do mesmo jeito
+			if out.Pix.PixCopiaECola != "" || out.Cobranca.Situacao != "A_RECEBER" || !c.now().Before(deadline) {
+				return c.boletoCharge(out), nil
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return bank.Charge{}, ctx.Err()
+		case <-time.After(c.boletoEvery):
 		}
 	}
 }

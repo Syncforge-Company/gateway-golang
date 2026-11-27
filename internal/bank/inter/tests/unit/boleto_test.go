@@ -29,11 +29,15 @@ func boletoRequest() bank.ChargeRequest {
 }
 
 func cobranca(situacao string) map[string]any {
+	return cobrancaWithPix(situacao, "00020101021226...BOLETO")
+}
+
+func cobrancaWithPix(situacao, pix string) map[string]any {
 	return map[string]any{
 		"cobranca": map[string]any{"codigoSolicitacao": codigo, "seuNumero": "6f1c2a3b0000400", "situacao": situacao,
 			"dataSituacao": "2027-03-09", "valorNominal": 450.00, "valorTotalRecebido": "450.00"},
 		"boleto": map[string]any{"linhaDigitavel": "07790001000000000000000000000000000000000000000", "codigoBarras": "0779"},
-		"pix":    map[string]any{"txid": "abc", "pixCopiaECola": "00020101021226...BOLETO"},
+		"pix":    map[string]any{"txid": "abc", "pixCopiaECola": pix},
 	}
 }
 
@@ -180,5 +184,39 @@ func TestBoletoPDF(t *testing.T) {
 	}
 	if _, err := c.BoletoPDF(ctx, "pix:"+txid); !errors.Is(err, bank.ErrNotFound) {
 		t.Fatalf("pdf de um Pix = %v", err)
+	}
+}
+
+// No sandbox de verdade o Pix do boleto chega um pouco depois da linha digitável: a
+// emissão espera por ele (dentro do mesmo prazo).
+func TestBoletoWaitsForThePix(t *testing.T) {
+	f, cfg, roots := newFakeInter(t)
+	f.on("POST /cobranca/v3/cobrancas", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"codigoSolicitacao": codigo})
+	})
+	var n atomic.Int32
+	f.on("GET /cobranca/v3/cobrancas/"+codigo, func(w http.ResponseWriter, _ *http.Request) {
+		if n.Add(1) < 3 {
+			writeJSON(w, http.StatusOK, cobrancaWithPix("A_RECEBER", ""))
+			return
+		}
+		writeJSON(w, http.StatusOK, cobranca("A_RECEBER"))
+	})
+	ch, err := f.client(t, cfg, roots, fast).CreateCharge(ctx, boletoRequest())
+	if err != nil || ch.PixCopyPaste == "" || ch.BoletoLine == "" {
+		t.Fatalf("boleto = %+v, %v", ch, err)
+	}
+
+	// sem o Pix até o fim do prazo, o boleto vale do mesmo jeito (a linha digitável paga)
+	f2, cfg2, roots2 := newFakeInter(t)
+	f2.on("POST /cobranca/v3/cobrancas", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"codigoSolicitacao": codigo})
+	})
+	f2.on("GET /cobranca/v3/cobrancas/"+codigo, func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, cobrancaWithPix("A_RECEBER", ""))
+	})
+	ch, err = f2.client(t, cfg2, roots2, fast).CreateCharge(ctx, boletoRequest())
+	if err != nil || ch.BoletoLine == "" || ch.PixCopyPaste != "" {
+		t.Fatalf("boleto sem Pix = %+v, %v", ch, err)
 	}
 }

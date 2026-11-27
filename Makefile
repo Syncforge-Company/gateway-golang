@@ -84,7 +84,7 @@ test-e2e: up
 
 ## test-inter: testes contra o sandbox do Banco Inter (precisa das variáveis GATEWAY_INTER_* no .env; o sandbox só funciona das 8h às 20h, em dia útil)
 test-inter:
-	@GATEWAY_INTER_SANDBOX=1 go test -count=1 -v ./internal/bank/inter/tests/integration/
+	@GATEWAY_INTER_SANDBOX=1 GATEWAY_INTER_CERT_FILE="$(abspath $(GATEWAY_INTER_CERT_FILE))" GATEWAY_INTER_KEY_FILE="$(abspath $(GATEWAY_INTER_KEY_FILE))" go test -count=1 -v ./internal/bank/inter/tests/integration/
 
 ## itest: todos os testes, com o Postgres e o RabbitMQ do Compose (um pacote por vez, cada um recria o banco de teste)
 itest: up
