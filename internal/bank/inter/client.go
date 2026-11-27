@@ -40,6 +40,9 @@ type Client struct {
 	http      *http.Client
 	now       func() time.Time
 
+	// a emissão do boleto é assíncrona: consulta a cada boletoEvery, por até boletoWait
+	boletoEvery, boletoWait time.Duration
+
 	mu      sync.Mutex // um pedido de token por vez
 	token   string
 	expires time.Time
@@ -54,6 +57,11 @@ func WithBaseURL(u string) Option { return func(c *Client) { c.base = strings.Tr
 // WithRootCAs troca as autoridades em que o cliente confia para o servidor.
 func WithRootCAs(pool *x509.CertPool) Option {
 	return func(c *Client) { c.http.Transport.(*http.Transport).TLSClientConfig.RootCAs = pool }
+}
+
+// WithBoletoWait troca o ritmo e o prazo da espera pela emissão do boleto.
+func WithBoletoWait(every, wait time.Duration) Option {
+	return func(c *Client) { c.boletoEvery, c.boletoWait = every, wait }
 }
 
 // WithClock troca o relógio (validade do token).
@@ -71,6 +79,7 @@ func New(cfg config.Inter, publicURL string, opts ...Option) (*Client, error) {
 	}
 	c := &Client{
 		cfg: cfg, base: base, publicURL: strings.TrimRight(publicURL, "/"), now: time.Now,
+		boletoEvery: time.Second, boletoWait: 15 * time.Second,
 		http: &http.Client{
 			Timeout: 20 * time.Second,
 			Transport: &http.Transport{TLSClientConfig: &tls.Config{

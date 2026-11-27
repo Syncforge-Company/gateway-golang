@@ -24,6 +24,8 @@ func (c *Client) CreateCharge(ctx context.Context, req bank.ChargeRequest) (bank
 	switch req.Method {
 	case entities.MethodPix:
 		return c.createPix(ctx, req)
+	case entities.MethodBoleto:
+		return c.createBoleto(ctx, req)
 	default:
 		return bank.Charge{}, fmt.Errorf("%w: cobrança avulsa com %q", bank.ErrNotSupported, req.Method)
 	}
@@ -35,6 +37,8 @@ func (c *Client) GetCharge(ctx context.Context, id string) (bank.Charge, error) 
 	switch {
 	case strings.HasPrefix(id, pixPrefix):
 		return c.getPix(ctx, strings.TrimPrefix(id, pixPrefix))
+	case strings.HasPrefix(id, boletoPrefix):
+		return c.getBoleto(ctx, strings.TrimPrefix(id, boletoPrefix))
 	default:
 		return bank.Charge{}, bank.ErrNotFound
 	}
@@ -45,6 +49,8 @@ func (c *Client) CancelCharge(ctx context.Context, id string) error {
 	switch {
 	case strings.HasPrefix(id, pixPrefix):
 		return c.cancelPix(ctx, strings.TrimPrefix(id, pixPrefix))
+	case strings.HasPrefix(id, boletoPrefix):
+		return c.cancelBoleto(ctx, strings.TrimPrefix(id, boletoPrefix))
 	default:
 		return bank.ErrNotFound
 	}
