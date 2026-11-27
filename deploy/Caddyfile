@@ -4,5 +4,26 @@
 	encode gzip
 	@dev path /dev/*
 	respond @dev 404
+	# o webhook do Inter só entra pelo domínio de baixo, que exige o certificado do Inter
+	@inter path /webhooks/inter/*
+	respond @inter 404
 	reverse_proxy api:8080
 }
+
+# Webhook do Banco Inter (GATEWAY_BANK=inter). O Inter chama com o certificado dele
+# (mTLS): baixe o ca.crt em "Certificado Webhook", no Internet Banking (Minhas
+# integrações), salve em secrets/inter/ca.crt e descomente. O endereço cadastrado no
+# Inter é https://<este domínio>/webhooks/inter/<GATEWAY_INTER_WEBHOOK_TOKEN>.
+#
+# {$GATEWAY_INTER_WEBHOOK_DOMAIN} {
+# 	tls {
+# 		protocols tls1.2 tls1.3
+# 		client_auth {
+# 			mode require_and_verify
+# 			trust_pool file /run/secrets/inter/ca.crt
+# 		}
+# 	}
+# 	@webhook path /webhooks/inter/*
+# 	reverse_proxy @webhook api:8080
+# 	respond 404
+# }

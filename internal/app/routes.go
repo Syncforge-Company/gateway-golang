@@ -13,9 +13,10 @@ import (
 
 // HTTPOptions são as configurações da API que não são dos módulos.
 type HTTPOptions struct {
-	WebhookSecret string          // combinado com o banco, conferido em /webhooks/bank
-	Sim           *simulated.Bank // só com o banco simulado: só então existe o /dev/bank
-	Clock         clock.Clock     // confere o horário das assinaturas; nil quer dizer o relógio de verdade
+	WebhookSecret     string          // combinado com o banco, conferido em /webhooks/bank
+	InterWebhookToken string          // segredo no caminho de /webhooks/inter/<token>; vazio, a rota não existe
+	Sim               *simulated.Bank // só com o banco simulado: só então existe o /dev/bank
+	Clock             clock.Clock     // confere o horário das assinaturas; nil quer dizer o relógio de verdade
 }
 
 // Handler junta as rotas de todos os módulos num mux só.
@@ -30,6 +31,7 @@ func (a *App) Handler(o HTTPOptions) http.Handler {
 	(&subscription.Controller{Service: a.Subscriptions, Server: srv}).RegisterRoutes(mux)
 	(&payment.Controller{Server: srv, Service: a.Payments, WebhookSecret: o.WebhookSecret}).RegisterRoutes(mux)
 	(&checkout.Controller{Service: a.Checkout, Server: srv}).RegisterRoutes(mux)
+	(&payment.InterWebhook{Server: srv, Token: o.InterWebhookToken}).RegisterRoutes(mux)
 	if o.Sim != nil {
 		simulated.RegisterDevRoutes(mux, o.Sim, clk)
 	}

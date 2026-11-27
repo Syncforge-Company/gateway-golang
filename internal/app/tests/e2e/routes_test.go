@@ -30,6 +30,7 @@ type fixture struct {
 	pool    *pgxpool.Pool
 	srv     *httptest.Server
 	reg     *application.Service
+	gw      *app.App
 	secrets map[string]string
 }
 
@@ -41,7 +42,7 @@ func newFixture(t *testing.T, simulatedBank bool) *fixture {
 	gw := app.New(app.Deps{Pool: pool, Bank: sim, Clock: clk, MasterKey: [32]byte{5}, Env: "prod", CheckoutURL: checkoutURL,
 		Defaults: utils.Policy{TrialDays: 14, InvoiceLeadDays: 5, GraceDays: 3, DueReminderDays: 3, TrialReminderDays: []int{3, 1}}})
 	reg := gw.Applications
-	f := &fixture{t: t, pool: pool, reg: reg, secrets: map[string]string{}}
+	f := &fixture{t: t, pool: pool, reg: reg, gw: gw, secrets: map[string]string{}}
 	for _, slug := range []string{"app-a", "app-b"} {
 		_, secret, err := reg.Create(ctx, entities.NewApplication{Slug: slug, Name: "App " + slug, EventsURL: "https://" + slug + ".example/e",
 			SenderName: "Equipe", ReplyTo: "c@" + slug + ".example", PanelURL: "https://" + slug + ".example", InvoiceDescription: "Licença"})
@@ -50,7 +51,7 @@ func newFixture(t *testing.T, simulatedBank bool) *fixture {
 		}
 		f.secrets[slug] = secret
 	}
-	opts := app.HTTPOptions{WebhookSecret: "segredo-webhook", Clock: clock.Real{}}
+	opts := app.HTTPOptions{WebhookSecret: "segredo-webhook", InterWebhookToken: "token-inter", Clock: clock.Real{}}
 	if simulatedBank {
 		opts.Sim = sim
 	}
