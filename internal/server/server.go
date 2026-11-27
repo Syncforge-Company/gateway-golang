@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Syncforge-Company/gateway-golang/internal/bank"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/database"
 	"github.com/Syncforge-Company/gateway-golang/internal/entities"
@@ -120,6 +121,8 @@ func (s *Server) Fail(w http.ResponseWriter, r *http.Request, err error) {
 		WriteError(w, http.StatusBadRequest, "method_not_offered", "Este checkout não oferece essa forma de pagamento.")
 	case errors.Is(err, utils.ErrInvalidReturnURL):
 		WriteError(w, http.StatusBadRequest, "invalid_return_url", "success_url e cancel_url precisam estar no domínio do painel da aplicação, em https.")
+	case errors.Is(err, bank.ErrNotSupported):
+		WriteError(w, http.StatusBadRequest, "method_not_offered", "Esta forma de pagamento ainda não está disponível.")
 	case errors.Is(err, utils.ErrBoletoNotFound):
 		WriteError(w, http.StatusNotFound, "not_found", "Boleto não encontrado.")
 	case errors.Is(err, utils.ErrAddressRequired):

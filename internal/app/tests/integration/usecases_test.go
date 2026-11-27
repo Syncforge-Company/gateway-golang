@@ -43,10 +43,21 @@ func intp(n int) *int { return &n }
 // antecedência da fatura de B pode ser trocada.
 func newEnv(t *testing.T, bLead int) *env {
 	t.Helper()
+	return newEnvWith(t, bLead, nil)
+}
+
+// newEnvWith monta o ambiente com o banco simulado embrulhado por wrap (nil: o simulado
+// como está), para testar bancos que não fazem tudo.
+func newEnvWith(t *testing.T, bLead int, wrap func(*simulated.Bank) bank.Provider) *env {
+	t.Helper()
 	pool := testdb.Fresh(t)
 	clk := clock.NewManual(at(3, 1))
 	e := &env{t: t, pool: pool, clk: clk, bank: simulated.New(clk, nil)}
-	e.gw = app.New(app.Deps{Pool: pool, Bank: e.bank, Clock: clk, Defaults: defaults, MasterKey: [32]byte{3}, Env: "prod"})
+	var provider bank.Provider = e.bank
+	if wrap != nil {
+		provider = wrap(e.bank)
+	}
+	e.gw = app.New(app.Deps{Pool: pool, Bank: provider, Clock: clk, Defaults: defaults, MasterKey: [32]byte{3}, Env: "prod"})
 	reg := e.gw.Applications
 	mk := func(slug string, o entities.PolicyOverrides) entities.Application {
 		a, _, err := reg.Create(ctx, entities.NewApplication{Slug: slug, Name: "App " + slug, EventsURL: "https://" + slug + ".example/e",

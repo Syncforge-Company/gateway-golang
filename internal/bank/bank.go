@@ -108,6 +108,20 @@ type ScheduleRequest struct {
 	DueDate      time.Time
 }
 
+// MethodSupporter é o banco que não faz todas as formas (o Inter, na etapa 1, sem o Pix
+// Automático). O banco que não diz nada faz todas.
+type MethodSupporter interface {
+	Supports(m entities.Method) bool
+}
+
+// Supports diz se o banco faz a forma m.
+func Supports(p Provider, m entities.Method) bool {
+	if s, ok := p.(MethodSupporter); ok {
+		return s.Supports(m)
+	}
+	return true
+}
+
 // BoletoPDFer é o banco que entrega o PDF do boleto (o Inter não tem link público: o
 // gateway serve o PDF em /boletos/<fatura>.pdf).
 type BoletoPDFer interface {

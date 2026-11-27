@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
+	"github.com/Syncforge-Company/gateway-golang/internal/bank"
 	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/crypto/hmacsig"
@@ -34,12 +35,18 @@ type fixture struct {
 	secrets map[string]string
 }
 
-func newFixture(t *testing.T, simulatedBank bool) *fixture {
+// newFixture sobe a API com o banco simulado; wrap (opcional) embrulha o banco, para
+// testar bancos que não fazem tudo.
+func newFixture(t *testing.T, simulatedBank bool, wrap ...func(*simulated.Bank) bank.Provider) *fixture {
 	t.Helper()
 	pool := testdb.Fresh(t)
 	clk := clock.NewManual(time.Now())
 	sim := simulated.New(clk, nil)
-	gw := app.New(app.Deps{Pool: pool, Bank: sim, Clock: clk, MasterKey: [32]byte{5}, Env: "prod", CheckoutURL: checkoutURL,
+	var provider bank.Provider = sim
+	for _, w := range wrap {
+		provider = w(sim)
+	}
+	gw := app.New(app.Deps{Pool: pool, Bank: provider, Clock: clk, MasterKey: [32]byte{5}, Env: "prod", CheckoutURL: checkoutURL,
 		Defaults: utils.Policy{TrialDays: 14, InvoiceLeadDays: 5, GraceDays: 3, DueReminderDays: 3, TrialReminderDays: []int{3, 1}}})
 	reg := gw.Applications
 	f := &fixture{t: t, pool: pool, reg: reg, gw: gw, secrets: map[string]string{}}

@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -8,7 +9,10 @@ import (
 	"testing"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/app"
+	"github.com/Syncforge-Company/gateway-golang/internal/bank"
+	"github.com/Syncforge-Company/gateway-golang/internal/bank/simulated"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
+	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 )
 
 // verifies são os ids que o webhook mandou conferir (charge.verify), na ordem.
@@ -83,5 +87,22 @@ func TestInterWebhookOffWithoutToken(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode != http.StatusNotFound {
 		t.Fatalf("sem token = %d", res.StatusCode)
+	}
+}
+
+// noAutopay é um banco sem Pix Automático (como o Inter na etapa 1).
+type noAutopay struct{ *simulated.Bank }
+
+func (noAutopay) Supports(m entities.Method) bool { return m != entities.MethodAutomatic }
+
+func (noAutopay) CreateRecurrence(context.Context, bank.RecurrenceRequest) (bank.Recurrence, error) {
+	return bank.Recurrence{}, bank.ErrNotSupported
+}
+
+func TestAutomaticNotOfferedByTheBankOverHTTP(t *testing.T) {
+	f := newFixture(t, false, func(b *simulated.Bank) bank.Provider { return noAutopay{b} })
+	code, out, text := f.as("app-b")("POST", "/v1/customers/1/subscribe", subscribeBody("automatic"))
+	if code != http.StatusBadRequest || out["error"] != "method_not_offered" || !strings.Contains(text, "ainda não está disponível") {
+		t.Fatalf("automático sem suporte = %d %s", code, text)
 	}
 }
