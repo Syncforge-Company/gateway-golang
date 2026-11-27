@@ -216,8 +216,8 @@ curl -X POST localhost:8080/dev/bank/recurrences/<id da recorrência>/authorize 
 
 Com `GATEWAY_BANK=inter`, as cobranças saem pelo Banco Inter: o Pix é um Pix com vencimento (`cobv`) e o boleto é o boleto com Pix da Cobrança v3, que traz a linha digitável e um QR do Pix. O Pix Automático ainda não sai pelo Inter: com esse banco, o checkout e a API só oferecem `pix` e `boleto` (`automatic` é 400 `method_not_offered`).
 
-1. No Internet Banking do Inter, em **Minhas integrações**, crie a integração (no sandbox, em [developers.inter.co](https://developers.inter.co), que só funciona das 8h às 20h, de segunda a sexta). No sandbox ela já vem com todos os escopos; a de produção passa por uma análise antes de funcionar.
-2. Baixe o certificado e a chave e salve em `secrets/inter/inter.crt` e `secrets/inter/inter.key` (a pasta `secrets/` está no `.gitignore`). O Client Secret aparece uma vez só, no download. O certificado do sandbox vale 30 dias; o de produção, um ano.
+1. No Internet Banking do Inter, em **Minhas integrações**, crie a integração (no sandbox, em [developers.inter.co](https://developers.inter.co), que só cria cobranças das 8h às 20h de Brasília, de segunda a sexta: fora disso o token ainda sai, mas criar uma cobrança fica sem resposta). No sandbox ela já vem com todos os escopos; a de produção passa por uma análise antes de funcionar.
+2. Baixe o certificado e a chave e salve em `secrets/inter/inter.crt` e `secrets/inter/inter.key` (a pasta `secrets/` está no `.gitignore`). O Client Secret aparece uma vez só, no download. O certificado do sandbox vale 30 dias; o de produção, um ano. No Docker o gateway roda como o usuário `nonroot` da imagem (uid 65532), que precisa ler a chave: `sudo chown 65532:$(id -g) secrets/inter/inter.key && sudo chmod 640 secrets/inter/inter.key` (o seu grupo continua lendo, para o `make ctl` e o `make test-inter`). Se a pasta `secrets/inter` não existir quando o Compose subir, o Docker a cria como root: crie-a antes.
 3. Preencha no `.env` as variáveis comentadas do `.env.example`:
 
 | Variável | Para quê |
@@ -235,7 +235,7 @@ Com `GATEWAY_BANK=inter`, as cobranças saem pelo Banco Inter: o Pix é um Pix c
 make ctl ARGS="inter token"                                   # o Inter aceita as credenciais e o certificado?
 make ctl ARGS="inter webhooks https://inter.gateway.example"  # cadastra os webhooks do Pix e da Cobrança
 make ctl ARGS="inter pagar pix:<txid>"                        # só no sandbox: paga a cobrança (bol:<código> [pix|boleto])
-make test-inter                                               # Pix, boleto e cancelamento de verdade no sandbox
+make test-inter                                               # Pix, boleto e cancelamento de verdade no sandbox (o Pix leva cerca de 1 minuto para constar como pago)
 ```
 
 O Inter chama o webhook com o certificado dele (mTLS) e sem assinar o corpo. Por isso o webhook só pede uma conferência: o gateway consulta a cobrança no Inter e decide pelo que o banco responde, nunca pelo aviso. Em produção, o webhook entra por um domínio próprio no Caddy, que exige o certificado do Inter (o bloco comentado em `deploy/Caddyfile`, com o `ca.crt` de **Certificado Webhook** em `secrets/inter/ca.crt`); o domínio principal responde 404 nesse caminho.
