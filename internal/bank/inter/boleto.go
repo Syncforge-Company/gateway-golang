@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -92,13 +93,15 @@ func (c *Client) waitBoleto(ctx context.Context, code string) (bank.Charge, erro
 	deadline := c.now().Add(c.boletoWait)
 	for {
 		out, err := c.getCobranca(ctx, code)
-		if err != nil {
+		if err != nil && (!passing(err) || !c.now().Before(deadline)) {
 			return bank.Charge{}, err
 		}
-		switch out.Cobranca.Situacao {
-		case "FALHA_EMISSAO":
+		switch {
+		case err != nil:
+			// o boleto já foi emitido: espera o limite ou a falha do Inter passar
+		case out.Cobranca.Situacao == "FALHA_EMISSAO":
 			return bank.Charge{}, fmt.Errorf("inter: o Inter falhou a emissão do boleto %s", code)
-		case "EM_PROCESSAMENTO":
+		case out.Cobranca.Situacao == "EM_PROCESSAMENTO":
 			if !c.now().Before(deadline) {
 				return bank.Charge{}, fmt.Errorf("inter: boleto %s ainda em processamento depois de %s", code, c.boletoWait)
 			}
@@ -115,6 +118,12 @@ func (c *Client) waitBoleto(ctx context.Context, code string) (bank.Charge, erro
 		case <-time.After(c.boletoEvery):
 		}
 	}
+}
+
+// passing diz se o erro do Inter passa sozinho: limite de requisições ou falha dele.
+func passing(err error) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && (apiErr.Status == http.StatusTooManyRequests || apiErr.Status >= 500)
 }
 
 // findBoleto acha um boleto pelo seu número, nas emissões com o vencimento dado.
