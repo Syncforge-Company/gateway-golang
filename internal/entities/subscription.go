@@ -149,6 +149,16 @@ func (s *Subscription) Activate(paidAt, periodStart time.Time, plan utils.PlanCo
 	return nil
 }
 
+// PaidPeriodStart é quando começa o período de quem paga agora: no fim do teste, enquanto
+// ele corre (pagar antes não tira os dias que faltam), ou hoje.
+func PaidPeriodStart(sub Subscription, now time.Time) time.Time {
+	today := utils.LocalDate(now)
+	if end := utils.LocalDate(sub.TrialEndsAt); sub.Status == StatusTrialing && end.After(today) {
+		return end
+	}
+	return today
+}
+
 // ActivateUntil ativa uma assinatura em teste sem pagamento, porque o cliente
 // autorizou o Pix Automático: a primeira cobrança é em firstDue.
 func (s *Subscription) ActivateUntil(firstDue time.Time, plan utils.PlanCode, period utils.Period, price utils.Cents) error {
