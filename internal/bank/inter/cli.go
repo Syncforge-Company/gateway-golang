@@ -88,10 +88,11 @@ func (c *Client) PaySandbox(ctx context.Context, chargeID, via string) error {
 	switch {
 	case strings.HasPrefix(chargeID, pixPrefix):
 		txid := strings.TrimPrefix(chargeID, pixPrefix)
-		ch, err := c.getPix(ctx, txid)
+		out, err := c.getCobv(ctx, txid)
 		if err != nil {
 			return err
 		}
+		ch := pixCharge(out)
 		// a rota cobv/pagar/{txid} da documentação responde 404 no sandbox; esta, que paga
 		// pelo Copia e Cola, funciona para a cobrança com vencimento também
 		return c.Do(ctx, "POST", "/pix/v2/sandbox/cob/pagamento",
