@@ -235,10 +235,10 @@ Com `GATEWAY_BANK=inter`, as cobranças saem pelo Banco Inter: o Pix é um Pix c
 make ctl ARGS="inter token"                                   # o Inter aceita as credenciais e o certificado?
 make ctl ARGS="inter webhooks https://inter.gateway.example"  # cadastra os webhooks do Pix e da Cobrança
 make ctl ARGS="inter pagar pix:<txid>"                        # só no sandbox: paga a cobrança (bol:<código> [pix|boleto])
-make test-inter                                               # Pix, boleto e cancelamento de verdade no sandbox (o Pix leva cerca de 1 minuto para constar como pago)
+make test-inter                                               # Pix, boleto e cancelamento de verdade no sandbox
 ```
 
-O Inter chama o webhook com o certificado dele (mTLS) e sem assinar o corpo. Por isso o webhook só pede uma conferência: o gateway consulta a cobrança no Inter e decide pelo que o banco responde, nunca pelo aviso. Em produção, o webhook entra por um domínio próprio no Caddy, que exige o certificado do Inter (o bloco comentado em `deploy/Caddyfile`, com o `ca.crt` de **Certificado Webhook** em `secrets/inter/ca.crt`); o domínio principal responde 404 nesse caminho.
+O Inter chama o webhook com o certificado dele (mTLS) e sem assinar o corpo. Por isso o webhook só pede uma conferência: o gateway consulta a cobrança no Inter e decide pelo que o banco responde, nunca pelo aviso. No Pix, se a cobrança ainda não consta como paga, ele confere também os Pix recebidos com o `txid` dela (pelo menos no valor cobrado), porque o Inter pode demorar a mudar a situação. Em produção, o webhook entra por um domínio próprio no Caddy, que exige o certificado do Inter (o bloco comentado em `deploy/Caddyfile`, com o `ca.crt` de **Certificado Webhook** em `secrets/inter/ca.crt`); o domínio principal responde 404 nesse caminho.
 
 O PDF do boleto o Inter não entrega por link: o gateway o serve em `GET /boletos/<fatura>.pdf`, e é esse link que vai na fatura.
 
