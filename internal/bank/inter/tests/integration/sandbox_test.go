@@ -5,6 +5,8 @@ package integration
 
 import (
 	"context"
+	"errors"
+	"net/http"
 	"os"
 	"testing"
 	"time"
@@ -42,34 +44,52 @@ func request(m entities.Method) bank.ChargeRequest {
 	}
 }
 
-// paid espera a cobrança constar como paga (o Pix do sandbox leva cerca de um minuto).
+// O sandbox limita as requisições por minuto: consultar devagar, e esperar quando ele recusa.
+const (
+	pollEvery = 10 * time.Second
+	pollMax   = 3 * time.Minute
+	limitWait = 65 * time.Second
+)
+
+// limited roda fn de novo quando o sandbox responde que passou do limite.
+func limited(t *testing.T, fn func() error) {
+	t.Helper()
+	err := fn()
+	var apiErr *inter.APIError
+	if errors.As(err, &apiErr) && apiErr.Status == http.StatusTooManyRequests {
+		time.Sleep(limitWait)
+		err = fn()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// paid espera a cobrança constar como paga.
 func paid(t *testing.T, c *inter.Client, id string) bank.Charge {
 	t.Helper()
 	ctx := context.Background()
-	for range 60 {
-		ch, err := c.GetCharge(ctx, id)
-		if err == nil && ch.Status == bank.ChargePaid {
-			return ch
+	var last bank.Charge
+	var lastErr error
+	for start := time.Now(); time.Since(start) < pollMax; time.Sleep(pollEvery) {
+		if last, lastErr = c.GetCharge(ctx, id); lastErr == nil && last.Status == bank.ChargePaid {
+			return last
 		}
-		time.Sleep(2 * time.Second)
 	}
-	t.Fatalf("%s não ficou paga em 2 minutos", id)
+	t.Fatalf("%s não ficou paga em %s (situação %q, erro %v)", id, pollMax, last.Status, lastErr)
 	return bank.Charge{}
 }
 
 func TestSandboxPix(t *testing.T) {
 	c := sandbox(t)
 	ctx := context.Background()
-	ch, err := c.CreateCharge(ctx, request(entities.MethodPix))
-	if err != nil {
-		t.Fatal(err)
-	}
+	req := request(entities.MethodPix)
+	var ch bank.Charge
+	limited(t, func() (err error) { ch, err = c.CreateCharge(ctx, req); return err })
 	if ch.Status != bank.ChargePending || ch.PixCopyPaste == "" {
 		t.Fatalf("Pix criado = %+v", ch)
 	}
-	if err := c.PaySandbox(ctx, ch.ID, "pix"); err != nil {
-		t.Fatal(err)
-	}
+	limited(t, func() error { return c.PaySandbox(ctx, ch.ID, "pix") })
 	if got := paid(t, c, ch.ID); got.Amount != 1000 || got.PaidAt == nil {
 		t.Fatalf("Pix pago = %+v", got)
 	}
@@ -78,33 +98,30 @@ func TestSandboxPix(t *testing.T) {
 func TestSandboxBoleto(t *testing.T) {
 	c := sandbox(t)
 	ctx := context.Background()
-	ch, err := c.CreateCharge(ctx, request(entities.MethodBoleto))
-	if err != nil {
-		t.Fatal(err)
-	}
+	req := request(entities.MethodBoleto)
+	var ch bank.Charge
+	limited(t, func() (err error) { ch, err = c.CreateCharge(ctx, req); return err })
 	if ch.BoletoLine == "" || ch.PixCopyPaste == "" {
 		t.Fatalf("boleto criado = %+v", ch)
 	}
-	if pdf, err := c.BoletoPDF(ctx, ch.ID); err != nil || len(pdf) < 4 || string(pdf[:4]) != "%PDF" {
-		t.Fatalf("PDF = %d bytes, %v", len(pdf), err)
+	var pdf []byte
+	limited(t, func() (err error) { pdf, err = c.BoletoPDF(ctx, ch.ID); return err })
+	if len(pdf) < 4 || string(pdf[:4]) != "%PDF" {
+		t.Fatalf("PDF = %d bytes", len(pdf))
 	}
-	if err := c.PaySandbox(ctx, ch.ID, "pix"); err != nil {
-		t.Fatal(err)
-	}
+	limited(t, func() error { return c.PaySandbox(ctx, ch.ID, "pix") })
 	paid(t, c, ch.ID)
 }
 
 func TestSandboxCancel(t *testing.T) {
 	c := sandbox(t)
 	ctx := context.Background()
-	ch, err := c.CreateCharge(ctx, request(entities.MethodPix))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := c.CancelCharge(ctx, ch.ID); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := c.GetCharge(ctx, ch.ID); err != nil || got.Status != bank.ChargeCanceled {
-		t.Fatalf("cancelado = %+v, %v", got, err)
+	req := request(entities.MethodPix)
+	var ch, got bank.Charge
+	limited(t, func() (err error) { ch, err = c.CreateCharge(ctx, req); return err })
+	limited(t, func() error { return c.CancelCharge(ctx, ch.ID) })
+	limited(t, func() (err error) { got, err = c.GetCharge(ctx, ch.ID); return err })
+	if got.Status != bank.ChargeCanceled {
+		t.Fatalf("cancelado = %+v", got)
 	}
 }
