@@ -77,7 +77,7 @@ func New(d Deps) *App {
 		},
 		Jobs: &jobs.Service{
 			Pool: d.Pool, Subscriptions: subs, Invoices: invoices, Autopay: ap, Apps: apps,
-			Events: events, Clock: d.Clock, Defaults: d.Defaults,
+			Bank: d.Bank, Events: events, Clock: d.Clock, Defaults: d.Defaults, Logger: d.Logger,
 		},
 		Checkout: &checkout.Service{
 			Pool: d.Pool, Subscriptions: subsService, Autopay: ap, Invoices: invoices, Apps: apps,

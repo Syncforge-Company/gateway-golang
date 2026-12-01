@@ -122,6 +122,20 @@ func Supports(p Provider, m entities.Method) bool {
 	return true
 }
 
+// Owner é o banco que reconhece os ids que ele emitiu. O banco que não diz nada responde
+// por todos.
+type Owner interface {
+	Owns(id string) bool
+}
+
+// Owns diz se o id (de cobrança ou recorrência) foi emitido por este banco.
+func Owns(p Provider, id string) bool {
+	if o, ok := p.(Owner); ok {
+		return o.Owns(id)
+	}
+	return true
+}
+
 // BoletoPDFer é o banco que entrega o PDF do boleto (o Inter não tem link público: o
 // gateway serve o PDF em /boletos/<fatura>.pdf).
 type BoletoPDFer interface {
