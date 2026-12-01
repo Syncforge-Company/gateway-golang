@@ -56,3 +56,23 @@ func TestAutomaticWithABankThatLacksIt(t *testing.T) {
 		t.Fatalf("Pix Automático sem suporte: %v", err)
 	}
 }
+
+// otherBank é um banco que não emitiu nenhuma das cobranças guardadas (o gateway trocou de banco).
+type otherBank struct{ *simulated.Bank }
+
+func (otherBank) Owns(string) bool { return false }
+
+// A conferência diária só pergunta ao banco em uso pelo que ele emitiu: perguntar por
+// cobrança de outro banco enchia a DLQ a cada rodada.
+func TestReconcileSkipsWhatAnotherBankIssued(t *testing.T) {
+	e := newEnvWith(t, 0, func(b *simulated.Bank) bank.Provider { return otherBank{b} })
+	subscribe(t, e, e.b, "1")
+	if _, err := e.gw.Autopay.SubscribeAutomatic(ctx, e.b, autopay.SubscribeInput{Customer: customer("2", "doc-2"),
+		Plan: "plus", Period: utils.PeriodMonthly, Price: 6000}); err != nil {
+		t.Fatal(err)
+	}
+	e.run("reconcile", e.gw.Jobs.Reconcile)
+	if n := e.count("charge.verify") + e.count("recurrence.verify"); n != 0 {
+		t.Fatalf("conferências de outro banco = %d (%v)", n, e.keys())
+	}
+}

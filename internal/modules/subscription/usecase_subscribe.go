@@ -23,7 +23,8 @@ type SubscribeInput struct {
 	Method   entities.Method // pix ou boleto (o Pix Automático é autopay.SubscribeAutomatic)
 }
 
-// Subscribe cria uma fatura avulsa que vence hoje e a cobrança dela no banco. Se já
+// Subscribe cria uma fatura avulsa que vence hoje e a cobrança dela no banco. No teste, o
+// período dela começa no fim do teste: quem paga antes não perde os dias que faltam. Se já
 // houver uma fatura avulsa em aberto, ela é devolvida em vez de uma segunda. Uma fatura
 // automática em aberto nunca é devolvida: com um pedido de Pix Automático pendente, ele
 // é cancelado e a avulsa é criada; em atraso no Pix Automático, o pedido é recusado.
@@ -62,9 +63,10 @@ func (s *Service) Subscribe(ctx context.Context, a entities.Application, in Subs
 			}
 		}
 		today := utils.LocalDate(s.now())
+		start := entities.PaidPeriodStart(sub, s.now())
 		inv = entities.Invoice{
 			ApplicationID: a.ID, SubscriptionID: sub.ID, Plan: in.Plan, Period: in.Period, AmountCents: in.Price,
-			Method: in.Method, DueDate: today, PeriodStart: today, PeriodEnd: utils.NextDueDate(today, in.Period, today.Day()),
+			Method: in.Method, DueDate: today, PeriodStart: start, PeriodEnd: utils.NextDueDate(start, in.Period, start.Day()),
 			Status: entities.InvoiceOpen,
 		}
 		ch, err = s.Invoices.CreateOneOff(ctx, tx, a, sub, &inv)

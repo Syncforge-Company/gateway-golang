@@ -221,13 +221,56 @@ func TestVerifyChargePaidActivatesAndPublishes(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := e.sub(e.a, "1")
-	if v.Subscription.Status != entities.StatusActive || !v.Subscription.CurrentPeriodEnd.Equal(date(4, 5)) {
+	if v.Subscription.Status != entities.StatusActive || !v.Subscription.CurrentPeriodEnd.Equal(date(4, 15)) {
 		t.Fatalf("sub = %+v", v.Subscription)
 	}
 	rows := e.outbox()
 	last := rows[len(rows)-2:]
 	if last[0].Key != "invoice.paid" || last[1].Key != "subscription.activated" || last[1].Event.Application != "app-a" || last[1].Event.Subscription.Status != "active" {
 		t.Fatalf("outbox = %v", e.keys())
+	}
+}
+
+// Quem paga por Pix ou boleto durante o teste não perde os dias que faltam: a fatura vence
+// hoje, mas o período pago começa no fim do teste (15/03), como no Pix Automático.
+func TestPayingDuringTheTrialKeepsItsDays(t *testing.T) {
+	e := newEnv(t, 0)
+	if _, err := e.gw.Subscriptions.StartTrial(ctx, e.a, subscription.StartTrialInput{Customer: customer("1", "111"), Plan: "plus"}); err != nil {
+		t.Fatal(err)
+	}
+	e.clk.Set(at(3, 5))
+	inv, _ := subscribe(t, e, e.a, "1")
+	if !utils.LocalDate(inv.DueDate).Equal(date(3, 5)) || !utils.LocalDate(inv.PeriodStart).Equal(date(3, 15)) || !utils.LocalDate(inv.PeriodEnd).Equal(date(4, 15)) {
+		t.Fatalf("vence %v, período de %v a %v", inv.DueDate, inv.PeriodStart, inv.PeriodEnd)
+	}
+	// uma segunda conferência (aviso repetido) não move o período de novo
+	_ = e.bank.Pay(inv.BankChargeID, at(3, 5))
+	e.run("verify", func(c context.Context) error { return e.gw.Payments.VerifyCharge(c, inv.BankChargeID) })
+	e.run("verify again", func(c context.Context) error { return e.gw.Payments.VerifyCharge(c, inv.BankChargeID) })
+	// o fim do teste passa sem mudar nada, e a renovação sai no vencimento novo
+	e.clk.Set(at(3, 16))
+	e.run("expire trials", e.gw.Jobs.ExpireTrials)
+	e.run("overdue", e.gw.Jobs.MarkOverdue)
+	s := e.sub(e.a, "1").Subscription
+	if s.Status != entities.StatusActive || !s.CurrentPeriodEnd.Equal(date(4, 15)) || s.AnchorDay != 15 {
+		t.Fatalf("sub = %+v", s)
+	}
+}
+
+// A fatura pedida no teste e paga só depois dele começa no dia do pagamento.
+func TestPayingATrialInvoiceAfterTheTrialStartsToday(t *testing.T) {
+	e := newEnv(t, 0)
+	if _, err := e.gw.Subscriptions.StartTrial(ctx, e.a, subscription.StartTrialInput{Customer: customer("1", "111"), Plan: "plus"}); err != nil {
+		t.Fatal(err)
+	}
+	e.clk.Set(at(3, 5))
+	inv, _ := subscribe(t, e, e.a, "1")
+	e.clk.Set(at(3, 20))
+	e.run("expire trials", e.gw.Jobs.ExpireTrials)
+	_ = e.bank.Pay(inv.BankChargeID, at(3, 20))
+	e.run("verify", func(c context.Context) error { return e.gw.Payments.VerifyCharge(c, inv.BankChargeID) })
+	if s := e.sub(e.a, "1").Subscription; s.Status != entities.StatusActive || !s.CurrentPeriodEnd.Equal(date(4, 20)) {
+		t.Fatalf("sub = %+v", s)
 	}
 }
 

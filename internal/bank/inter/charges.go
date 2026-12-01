@@ -19,6 +19,11 @@ const (
 	boletoPrefix = "bol:"
 )
 
+// Owns diz se o id é de uma cobrança emitida pelo Inter.
+func (c *Client) Owns(id string) bool {
+	return strings.HasPrefix(id, pixPrefix) || strings.HasPrefix(id, boletoPrefix)
+}
+
 // CreateCharge cria a cobrança de uma fatura avulsa: Pix com vencimento ou boleto com Pix.
 func (c *Client) CreateCharge(ctx context.Context, req bank.ChargeRequest) (bank.Charge, error) {
 	switch req.Method {

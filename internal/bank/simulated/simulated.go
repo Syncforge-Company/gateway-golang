@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -69,7 +70,7 @@ func New(clk clock.Clock, notify func(Notice)) *Bank {
 
 func (b *Bank) nextID(prefix string) string {
 	b.seq++
-	return fmt.Sprintf("sim-%s-%s-%d", prefix, b.run, b.seq)
+	return fmt.Sprintf(idPrefix+"%s-%s-%d", prefix, b.run, b.seq)
 }
 
 // send entrega os avisos fora da trava: quem recebe pode chamar o banco de volta.
@@ -345,3 +346,12 @@ func (b *Bank) Decline(recurrenceID string) error {
 func (b *Bank) Revoke(recurrenceID string) error {
 	return b.moveRecurrence(recurrenceID, bank.RecurrenceAuthorized, bank.RecurrenceRevoked)
 }
+
+// idPrefix abre todo id do banco simulado.
+const idPrefix = "sim-"
+
+// Owns diz se o id é do banco simulado.
+func (b *Bank) Owns(id string) bool { return strings.HasPrefix(id, idPrefix) }
+
+// Owns diz se o id é do banco simulado.
+func (c *Client) Owns(id string) bool { return strings.HasPrefix(id, idPrefix) }

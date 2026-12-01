@@ -9,11 +9,13 @@ package jobs
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Syncforge-Company/gateway-golang/internal/bank"
 	"github.com/Syncforge-Company/gateway-golang/internal/clock"
 	"github.com/Syncforge-Company/gateway-golang/internal/database"
 	"github.com/Syncforge-Company/gateway-golang/internal/entities"
@@ -32,9 +34,11 @@ type Service struct {
 	Invoices      *invoice.Service
 	Autopay       *autopay.Service
 	Apps          *application.Service
+	Bank          bank.Provider
 	Events        *event.Publisher
 	Clock         clock.Clock
 	Defaults      utils.Policy
+	Logger        *slog.Logger // pode ser nil (testes)
 }
 
 func (s *Service) now() time.Time { return s.Clock.Now() }

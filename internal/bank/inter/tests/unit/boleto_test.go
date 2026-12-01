@@ -220,3 +220,35 @@ func TestBoletoWaitsForThePix(t *testing.T) {
 		t.Fatalf("boleto sem Pix = %+v, %v", ch, err)
 	}
 }
+
+// O boleto já foi emitido: um limite de requisições (429) ou uma falha do Inter na consulta
+// não pode virar erro para o cliente antes do fim da espera.
+func TestBoletoWaitSurvivesAPassingFailure(t *testing.T) {
+	for _, status := range []int{http.StatusTooManyRequests, http.StatusInternalServerError} {
+		f, cfg, roots := newFakeInter(t)
+		emits(f, "A_RECEBER")
+		var n atomic.Int32
+		f.on("GET /cobranca/v3/cobrancas/"+codigo, func(w http.ResponseWriter, _ *http.Request) {
+			if n.Add(1) <= 2 {
+				writeJSON(w, status, map[string]any{"title": "x"})
+				return
+			}
+			writeJSON(w, http.StatusOK, cobranca("A_RECEBER"))
+		})
+		ch, err := f.client(t, cfg, roots, fast).CreateCharge(ctx, boletoRequest())
+		if err != nil || ch.BoletoLine == "" {
+			t.Fatalf("%d na consulta: %+v, %v", status, ch, err)
+		}
+	}
+}
+
+func TestBoletoWaitGivesUpWhenTheFailureStays(t *testing.T) {
+	f, cfg, roots := newFakeInter(t)
+	emits(f, "A_RECEBER")
+	f.on("GET /cobranca/v3/cobrancas/"+codigo, func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]any{"title": "x"})
+	})
+	if _, err := f.client(t, cfg, roots, fast).CreateCharge(ctx, boletoRequest()); err == nil {
+		t.Fatal("devolveu um boleto que o Inter nunca confirmou")
+	}
+}

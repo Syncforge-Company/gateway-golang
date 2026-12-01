@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Syncforge-Company/gateway-golang/internal/bank"
+	"github.com/Syncforge-Company/gateway-golang/internal/bank/inter"
 	"github.com/Syncforge-Company/gateway-golang/internal/entities"
 	"github.com/Syncforge-Company/gateway-golang/internal/utils"
 )
@@ -92,8 +93,16 @@ func TestCreatePixChargeRefusedForReal(t *testing.T) {
 	}
 }
 
+// received responde à busca dos Pix recebidos.
+func received(f *fakeInter, pix ...map[string]any) {
+	f.on("GET /pix/v2/pix", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"pix": append([]map[string]any{}, pix...)})
+	})
+}
+
 func TestGetPixCharge(t *testing.T) {
 	f, cfg, roots := newFakeInter(t)
+	received(f)
 	c := f.client(t, cfg, roots)
 	cases := map[string]bank.ChargeStatus{
 		"ATIVA": bank.ChargePending, "CONCLUIDA": bank.ChargePaid,
@@ -111,6 +120,70 @@ func TestGetPixCharge(t *testing.T) {
 		}
 		if want == bank.ChargePaid && (ch.PaidAt == nil || !ch.PaidAt.Equal(time.Date(2027, 3, 9, 14, 30, 0, 0, time.UTC))) {
 			t.Fatalf("pago em = %v", ch.PaidAt)
+		}
+	}
+}
+
+// O Inter recebe o Pix e às vezes demora a mudar a cobrança de ATIVA para CONCLUIDA (no
+// sandbox, mais de 15 minutos): quem diz que foi pago é o Pix recebido com o txid dela.
+func TestPixReceivedBeforeTheChargeChanges(t *testing.T) {
+	now := time.Date(2027, 3, 9, 15, 0, 0, 0, time.UTC)
+	at := func(clock, valor, id string) map[string]any {
+		return map[string]any{"txid": id, "horario": "2027-03-09T" + clock + "Z", "valor": valor}
+	}
+	cases := map[string]struct {
+		status string
+		pix    []map[string]any
+		want   bank.ChargeStatus
+	}{
+		"nada recebido":            {"ATIVA", nil, bank.ChargePending},
+		"pago":                     {"ATIVA", []map[string]any{at("14:30:00.27", "450.00", txid)}, bank.ChargePaid},
+		"pago mais de uma vez":     {"ATIVA", []map[string]any{at("14:40:00", "450.00", txid), at("14:30:00.27", "450.00", txid)}, bank.ChargePaid},
+		"valor menor":              {"ATIVA", []map[string]any{at("14:30:00", "1.00", txid)}, bank.ChargePending},
+		"Pix de outra cobrança":    {"ATIVA", []map[string]any{at("14:30:00", "450.00", "outro")}, bank.ChargePending},
+		"cancelada depois de paga": {"REMOVIDA_PELO_USUARIO_RECEBEDOR", []map[string]any{at("14:30:00.27", "450.00", txid)}, bank.ChargePaid},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			f, cfg, roots := newFakeInter(t)
+			body := cobv(tc.status)
+			body["calendario"] = map[string]any{"criacao": "2027-03-01T12:00:00.09Z"}
+			f.on("GET /pix/v2/cobv/"+txid, func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, body) })
+			received(f, tc.pix...)
+			ch, err := f.client(t, cfg, roots, inter.WithClock(func() time.Time { return now })).GetCharge(ctx, "pix:"+txid)
+			if err != nil || ch.Status != tc.want {
+				t.Fatalf("cobrança = %+v, %v", ch, err)
+			}
+			if tc.want == bank.ChargePaid && (ch.Amount != 45000 || ch.PaidAt == nil || !ch.PaidAt.Equal(time.Date(2027, 3, 9, 14, 30, 0, 270e6, time.UTC))) {
+				t.Fatalf("pago = %d em %v", ch.Amount, ch.PaidAt)
+			}
+			q, _ := f.last()
+			if v := q.URL.Query(); v.Get("txid") != txid || v.Get("inicio") != "2027-03-01T12:00:00Z" || v.Get("fim") != "2027-03-09T15:05:00Z" {
+				t.Fatalf("busca = %v", v)
+			}
+		})
+	}
+}
+
+// Se a busca falha, a conferência falha (e a fila tenta de novo): responder "em aberto"
+// esconderia um pagamento. O erro não pode parecer "cobrança não encontrada".
+func TestPixReceivedSearchFailing(t *testing.T) {
+	for _, status := range []int{http.StatusTooManyRequests, http.StatusNotFound, http.StatusInternalServerError} {
+		f, cfg, roots := newFakeInter(t)
+		f.on("GET /pix/v2/cobv/"+txid, func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, cobv("ATIVA")) })
+		f.on("GET /pix/v2/pix", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, status, map[string]any{"title": "x"}) })
+		if _, err := f.client(t, cfg, roots).GetCharge(ctx, "pix:"+txid); err == nil || errors.Is(err, bank.ErrNotFound) {
+			t.Fatalf("busca com %d: %v", status, err)
+		}
+	}
+}
+
+func TestInterOwnsOnlyItsCharges(t *testing.T) {
+	f, cfg, roots := newFakeInter(t)
+	c := f.client(t, cfg, roots)
+	for id, want := range map[string]bool{"pix:" + txid: true, "bol:abc": true, "sim-ch-1": false, "sim-rec-1": false, "": false} {
+		if bank.Owns(c, id) != want {
+			t.Errorf("Owns(%q) = %v", id, !want)
 		}
 	}
 }

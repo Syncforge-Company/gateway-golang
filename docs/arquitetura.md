@@ -112,6 +112,7 @@ A fatura é `open`, `paid` ou `canceled`. Uma fatura cancelada que o banco diz q
 
 - A recorrência (`pending`, `authorized`, `declined`, `revoked`, `canceled`) autoriza um **valor fixo**. Só uma viva por assinatura, garantido por um índice único parcial.
 - No teste, com 3 dias ou mais, o QR só autoriza e o primeiro débito cai no fim do teste. Com menos, ou fora do teste, o mesmo QR paga o primeiro período.
+- Pagar por Pix ou boleto no teste não tira os dias que faltam: a fatura vence no dia do pedido, e o período dela começa no fim do teste. Paga depois do teste, começa no dia do pagamento.
 - A fatura de cada período vai ao banco com a antecedência da política (2 a 10 dias). Sem autorização, ou tarde demais, o período sai como fatura avulsa.
 - Débito sem saldo: `past_due` e até 3 novas tentativas, uma por dia, em até 7 dias. Esgotadas, `canceled`.
 - Mudar o valor cancela a recorrência antiga no banco antes de criar a nova: o valor velho nunca é cobrado.
@@ -122,5 +123,5 @@ A fatura é `open`, `paid` ou `canceled`. Uma fatura cancelada que o banco diz q
 1. **Outbox:** toda mudança grava a mensagem na mesma transação. O relay publica em ordem (`seq`) e só marca depois da confirmação do broker.
 2. **Consumidor idempotente:** `inbox (consumidor, message_id)` na transação do efeito. Mensagem repetida só é confirmada.
 3. **Tentativas e DLQ:** erro passageiro vai para a fila de espera; erro permanente, ou tentativas esgotadas, vai para a DLQ com alerta.
-4. **Conferência diária:** `reconcile` pede a conferência de toda cobrança aberta e recorrência viva, corrigindo um aviso perdido.
+4. **Conferência diária:** `reconcile` pede a conferência de toda cobrança aberta e recorrência viva, corrigindo um aviso perdido. O que outro banco emitiu (o gateway trocou de banco) fica de fora, com um aviso no log.
 5. **O aviso do banco nunca dá baixa:** vira `charge.verify` ou `recurrence.verify`, e o worker consulta a API do banco.
